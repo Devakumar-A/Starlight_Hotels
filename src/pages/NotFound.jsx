@@ -1,8 +1,30 @@
+import { useEffect } from "react";
 import { Link } from "react-router-dom";
 import { ArrowLeft, Compass } from "lucide-react";
 import Footer from "../components/Footer";
+import { setSeo } from "../lib/seo";
 
 export default function NotFound() {
+  useEffect(() => {
+    setSeo({
+      title: "Page Not Found | Starlight Hotels",
+      description:
+        "The requested destination or page could not be located. Explore hotels and resorts across Chennai, Pondicherry, and Kodaikanal.",
+      noindex: true,
+      canonicalPath: null,
+      jsonLd: null,
+    });
+
+    return () => {
+      if (typeof document !== "undefined") {
+        const robotsEl = document.querySelector('meta[name="robots"]');
+        if (robotsEl) {
+          robotsEl.setAttribute("content", "index, follow, max-image-preview:large");
+        }
+      }
+    };
+  }, []);
+
   return (
     <div className="min-h-screen bg-[#F8F9FA] flex flex-col justify-between text-neutral-900">
       <main className="flex-1 flex items-center justify-center px-4 py-20 sm:py-28">

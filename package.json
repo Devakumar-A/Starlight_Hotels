@@ -5,9 +5,12 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
-    "sitemap": "node scripts/generate-sitemap.mjs",
+    "sitemap": "node scripts/generate-sitemap.js",
+    "sync:locations": "node scripts/sync-hotel-locations.js",
     "prebuild": "npm run sitemap",
-    "build": "vite build",
+    "build": "npm run sync:locations && vite build && node scripts/prerender.js",
+    "prerender": "node scripts/prerender.js",
+    "prerender:strict": "node scripts/prerender.js --strict",
     "lint": "eslint .",
     "preview": "vite preview"
   },
@@ -18,11 +21,13 @@
     "motion": "^13.4.0",
     "react": "^19.2.8",
     "react-dom": "^19.2.8",
+    "react-helmet-async": "^3.1.0",
     "react-router-dom": "^7.18.3",
     "tailwindcss": "^4.3.3"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",
+    "@sparticuz/chromium": "^158.0.0",
     "@types/react": "^19.2.18",
     "@types/react-dom": "^19.2.7",
     "@vitejs/plugin-react": "^6.1.1",
@@ -31,6 +36,7 @@
     "eslint-plugin-react-hooks": "^7.1.1",
     "eslint-plugin-react-refresh": "^0.5.6",
     "globals": "^17.12.0",
+    "puppeteer": "^25.17.0",
     "sharp": "^0.35.5",
     "vite": "^8.3.0"
   }

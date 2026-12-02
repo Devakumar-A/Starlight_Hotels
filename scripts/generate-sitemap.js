@@ -1,6 +1,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { DESTINATION_HUBS } from "../src/data/destinationHubs.js";
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -10,17 +11,21 @@ const sitemapPath = path.join(publicDir, "sitemap.xml");
 
 const DOMAIN = "https://starlighthotels.in";
 
-// 8 static canonical URLs (no trailing slash except root)
-const STATIC_PAGES = [
+// Static canonical URLs (data-driven from destinationHubs.js + core static pages)
+const STATIC_CORE_PAGES = [
   { loc: `${DOMAIN}/` },
   { loc: `${DOMAIN}/book-hotels` },
   { loc: `${DOMAIN}/about-us` },
   { loc: `${DOMAIN}/faqs` },
   { loc: `${DOMAIN}/contact` },
   { loc: `${DOMAIN}/partner-with-us` },
-  { loc: `${DOMAIN}/terms` },
-  { loc: `${DOMAIN}/privacy` },
 ];
+
+const HUB_PAGES = Object.values(DESTINATION_HUBS).map((hub) => ({
+  loc: `${DOMAIN}/${hub.slug}`,
+}));
+
+const STATIC_PAGES = [...STATIC_CORE_PAGES, ...HUB_PAGES];
 
 function escapeXml(unsafe) {
   return String(unsafe)
@@ -62,24 +67,19 @@ function writeSitemapFile(xmlContent) {
     fs.mkdirSync(publicDir, { recursive: true });
   }
   fs.writeFileSync(sitemapPath, xmlContent, "utf8");
+
+  // Remove deprecated sitemap-new.xml if present
+  const deprecatedPath = path.join(publicDir, "sitemap-new.xml");
+  if (fs.existsSync(deprecatedPath)) {
+    try {
+      fs.unlinkSync(deprecatedPath);
+    } catch {}
+  }
 }
 
 function handleFallback(reason) {
-  if (fs.existsSync(sitemapPath)) {
-    try {
-      const existingContent = fs.readFileSync(sitemapPath, "utf8");
-      const hotelMatches = existingContent.match(/\/hotel\//g);
-      if (hotelMatches && hotelMatches.length > 0) {
-        console.warn(
-          `[generate-sitemap] Warning: ${reason} - keeping existing sitemap with ${hotelMatches.length} hotel URLs.`
-        );
-        return;
-      }
-    } catch {}
-  }
-
   console.warn(
-    `[generate-sitemap] Warning: ${reason}. Generating static-only sitemap.`
+    `[generate-sitemap] Warning: ${reason}. Generating static-only sitemap.xml.`
   );
   writeSitemapFile(buildSitemapXml(STATIC_PAGES));
 }
@@ -151,7 +151,7 @@ function loadEnvironmentVariables() {
   return { url, key };
 }
 
-async function generateSitemap() {
+async function generateSitemapNew() {
   const urlEntries = [...STATIC_PAGES];
 
   try {
@@ -167,7 +167,9 @@ async function generateSitemap() {
       const supabaseModule = await import("@supabase/supabase-js");
       createClient = supabaseModule.createClient;
     } catch (importErr) {
-      handleFallback(`Could not import @supabase/supabase-js (${importErr.message})`);
+      handleFallback(
+        `Could not import @supabase/supabase-js (${importErr.message})`
+      );
       return;
     }
 
@@ -178,49 +180,118 @@ async function generateSitemap() {
       },
     });
 
-    const { data: hotels, error } = await client
-      .from("hotels")
-      .select("id, updated_at")
-      .eq("is_active", true);
+    // Read hotel_seo joined to hotels where hotels.is_active = true
+    let joinedRows = null;
 
-    if (error) {
-      handleFallback(`Supabase query returned an error (${error.message})`);
-      return;
+    try {
+      const { data, error } = await client
+        .from("hotel_seo")
+        .select(`
+          city_slug,
+          slug,
+          hotels!inner (
+            id,
+            is_active,
+            updated_at
+          )
+        `)
+        .eq("hotels.is_active", true);
+
+      if (!error && Array.isArray(data)) {
+        joinedRows = data.map((item) => ({
+          city_slug: item.city_slug,
+          slug: item.slug,
+          hotel: item.hotels,
+        }));
+      }
+    } catch {
+      joinedRows = null;
     }
 
-    if (!hotels || hotels.length === 0) {
-      handleFallback("No active hotels returned from Supabase");
-      return;
+    // Fallback: Query active hotels and matching hotel_seo rows separately if join syntax fails
+    if (!joinedRows) {
+      const { data: activeHotels, error: hotelsErr } = await client
+        .from("hotels")
+        .select("id, updated_at")
+        .eq("is_active", true);
+
+      if (hotelsErr) {
+        handleFallback(
+          `Supabase hotels query returned an error (${hotelsErr.message})`
+        );
+        return;
+      }
+
+      if (!activeHotels || activeHotels.length === 0) {
+        handleFallback("No active hotels returned from Supabase");
+        return;
+      }
+
+      const hotelMap = new Map(activeHotels.map((h) => [h.id, h]));
+      const hotelIds = Array.from(hotelMap.keys());
+
+      const { data: seoRows, error: seoErr } = await client
+        .from("hotel_seo")
+        .select("hotel_id, city_slug, slug")
+        .in("hotel_id", hotelIds);
+
+      if (seoErr) {
+        handleFallback(
+          `Supabase hotel_seo query returned an error (${seoErr.message})`
+        );
+        return;
+      }
+
+      if (!seoRows || seoRows.length === 0) {
+        handleFallback("No hotel_seo rows returned from Supabase");
+        return;
+      }
+
+      joinedRows = seoRows
+        .filter((s) => hotelMap.has(s.hotel_id))
+        .map((s) => ({
+          city_slug: s.city_slug,
+          slug: s.slug,
+          hotel: hotelMap.get(s.hotel_id),
+        }));
     }
 
     const seenUrls = new Set(urlEntries.map((e) => e.loc));
+    let addedCount = 0;
 
-    for (const hotel of hotels) {
-      if (!hotel?.id) continue;
-      const hotelLoc = `${DOMAIN}/hotel/${encodeURIComponent(hotel.id)}`;
+    for (const row of joinedRows) {
+      if (!row.city_slug || !row.slug) continue;
+      const hotelLoc = `${DOMAIN}/hotels/${encodeURIComponent(
+        row.city_slug
+      )}/${encodeURIComponent(row.slug)}`;
+
       if (seenUrls.has(hotelLoc)) continue;
       seenUrls.add(hotelLoc);
 
       const entry = { loc: hotelLoc };
-      const formattedLastMod = formatDate(hotel.updated_at);
+      const formattedLastMod = formatDate(row.hotel?.updated_at);
       if (formattedLastMod) {
         entry.lastmod = formattedLastMod;
       }
       urlEntries.push(entry);
+      addedCount++;
     }
 
     writeSitemapFile(buildSitemapXml(urlEntries));
     console.log(
-      `[generate-sitemap] Successfully generated sitemap with ${urlEntries.length} URLs (8 static + ${hotels.length} active hotel pages).`
+      `[generate-sitemap] Successfully generated sitemap.xml with ${urlEntries.length} URLs (${STATIC_CORE_PAGES.length} static + ${HUB_PAGES.length} hubs + ${addedCount} slug URLs).`
     );
   } catch (err) {
-    handleFallback(`Unexpected exception during sitemap generation (${err.message})`);
+    handleFallback(
+      `Unexpected exception during sitemap generation (${err.message})`
+    );
   }
 }
 
-generateSitemap()
+generateSitemapNew()
   .then(() => process.exit(0))
   .catch((err) => {
     handleFallback(`Top-level failure (${err.message})`);
     process.exit(0);
   });
+

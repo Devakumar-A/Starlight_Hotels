@@ -1,7 +1,7 @@
 {
   "name": "Starlight Hotels",
   "short_name": "Starlight",
-  "description": "Discover handpicked luxury boutique hotels and hillside resorts across Chennai, Pondicherry, and Kodaikanal.",
+  "description": "Book hotels, stays, and hillside resorts across Chennai, Pondicherry, and Kodaikanal.",
   "start_url": "/",
   "display": "standalone",
   "background_color": "#0A0A0B",

@@ -90,7 +90,7 @@ const FAQS = [
     category: "policies",
     question: "Are pets allowed at Starlight Hotels properties?",
     answer:
-      "Pet policies vary by property location. While select boutique villas and retreat suites accommodate pets with prior notice, standard urban hotel branches may have pet restrictions. Please contact our team ahead of your stay to confirm pet-friendly arrangements.",
+      "Pet policies vary by property location. While select private villas and retreat suites accommodate pets with prior notice, standard urban hotel branches may have pet restrictions. Please contact our team ahead of your stay to confirm pet-friendly arrangements.",
   },
 
   // SMOKING & ROOM CARE

@@ -98,7 +98,7 @@ export default function PartnerWithUs() {
             </h1>
 
             <p className="mt-4 text-sm sm:text-base leading-relaxed text-white/70 max-w-2xl mx-auto">
-              Join South India&apos;s fastest growing luxury hospitality collection. Transform your property&apos;s occupancy, elevate guest prestige, and unlock consistent revenue growth.
+              Join South India&apos;s fastest growing hospitality collection. Transform your property&apos;s occupancy, elevate guest satisfaction, and unlock consistent revenue growth.
             </p>
           </div>
         </section>
@@ -129,9 +129,9 @@ export default function PartnerWithUs() {
               <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-[#D7A441]/20 text-[#D7A441] mb-5">
                 <Sparkles size={24} />
               </div>
-              <h3 className="text-lg font-bold text-white">Standardized Luxury Branding</h3>
+              <h3 className="text-lg font-bold text-white">Standardized Hospitality Branding</h3>
               <p className="mt-2 text-xs sm:text-sm text-white/70 leading-relaxed">
-                Comprehensive SOPs, staff hospitality training, premium linen standards, and technology integration immediately enhance your property&apos;s online ratings.
+                Comprehensive SOPs, staff hospitality training, high linen standards, and technology integration immediately enhance your property&apos;s online ratings.
               </p>
             </div>
 
@@ -159,7 +159,7 @@ export default function PartnerWithUs() {
                 Let&apos;s Build Success Together
               </h2>
               <p className="text-xs sm:text-sm text-white/70 leading-relaxed">
-                Whether you own a boutique hotel, a scenic hillside resort, or luxury private villas across South India, our development team is eager to evaluate your asset.
+                Whether you own an independent hotel, a scenic hillside resort, or private villas across South India, our development team is eager to evaluate your asset.
               </p>
 
               <div className="rounded-3xl border border-white/10 bg-white/5 p-6 space-y-4">

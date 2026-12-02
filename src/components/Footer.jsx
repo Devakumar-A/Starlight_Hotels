@@ -9,142 +9,145 @@ import {
 import { useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import starLogo from "../assets/brand/starlight-favicon-90.webp";
+import { NAV_TAGLINE } from "../config/brand";
 import { resetConsent } from "../lib/consent";
-
-// ============================================================
-// EXPLORE STARLIGHT HOTELS DIRECTORY DATA
-// ============================================================
-const DESKTOP_COLUMNS = [
-  {
-    title: "PONDICHERRY",
-    locationParam: "Pondicherry",
-    items: [
-      {
-        name: "Grand Ocean Inn",
-        area: "Kuyavarpalayam",
-        route: "/hotel/b4acb26a-fdf1-465f-bc9d-6d891779d7e3",
-      },
-      {
-        name: "Signature Grande",
-        area: "Kottakuppam",
-        route: "/hotel/f9a3b244-de2a-43bd-bd4a-55a08de6f216",
-      },
-      {
-        name: "Jardin pradisiaque",
-        area: "Kottakuppam",
-        route: "/hotel/c37bc8dd-51a1-4c90-86ea-7b5144213804",
-      },
-      {
-        name: "Hotel MGR Residency",
-        area: "Karuvadikuppam Main Road",
-        route: "/hotel/1799721d-e784-4ac2-8e98-6f1a754c62a4",
-      },
-    ],
-  },
-  {
-    title: "PONDICHERRY",
-    locationParam: "Pondicherry",
-    items: [
-      {
-        name: "Hotel 1Square",
-        area: "Auroville",
-        route: "/hotel/43426af8-5967-4389-a18c-5021a7e35cd5",
-      },
-      {
-        name: "DoubleOne Stays",
-        area: "Auroville",
-        route: "/hotel/bee4bb75-2e78-4d53-a4b3-ba5a6a567302",
-      },
-      {
-        name: "VMB Residency",
-        area: "Karuvadikuppam",
-        route: "/hotel/22b30f73-e3eb-4bf7-a914-f0afd17b4def",
-      },
-      {
-        name: "SS Grand",
-        area: "Kottakuppam",
-        route: "/hotel/1e86a6df-a2c7-42ea-a187-3b56d97e75ac",
-      },
-    ],
-  },
-  {
-    title: "CHENNAI",
-    locationParam: "Chennai",
-    items: [
-      {
-        name: "Starlight Hotels T-Nagar",
-        area: "Sivaji Street, T. Nagar",
-        route: "/hotel/86d978a6-f9c8-433b-b940-25628f2e8dfb",
-      },
-      {
-        name: "AR Residency",
-        area: "Ramachandra Street, T. Nagar",
-        route: "/hotel/c4947238-84d8-440e-8b17-093ec1bdb543",
-      },
-      {
-        name: "Starlight Hotels DLF",
-        area: "Manapakkam",
-        route: "/hotel/13500953-6932-479a-acbb-dd3056a2cf51",
-      },
-      {
-        name: "Starlight Hotels OMR Thoraipakkam",
-        area: "Thoraipakkam",
-        route: "/hotel/c82b2c6d-3503-4943-8a2b-ec73cec3bb3a",
-      },
-      {
-        name: "Starlight Hotels Mylapore",
-        area: "Mylapore",
-        route: "/hotel/7a07fdd9-19d0-44d5-ab95-c59a6abb3c40",
-      },
-      {
-        name: "Pondy Bazaar",
-        area: "T-Nagar",
-        route: "/hotel/437c8e6b-8c72-46ce-aca2-bb0a21c41094",
-      },
-    ],
-  },
-  {
-    title: "KODAIKANAL",
-    locationParam: "Kodaikanal",
-    items: [
-      {
-        name: "STARLIGHT HOTELS KODAI",
-        area: "Vilpatti",
-        route: "/hotel/4b6283cb-639a-47dd-bf6d-343478c0874a",
-      },
-    ],
-  },
-];
-
-const MOBILE_CITIES = [
-  {
-    city: "PONDICHERRY",
-    locationParam: "Pondicherry",
-    items: [
-      ...DESKTOP_COLUMNS[0].items,
-      ...DESKTOP_COLUMNS[1].items,
-    ],
-  },
-  {
-    city: "CHENNAI",
-    locationParam: "Chennai",
-    items: DESKTOP_COLUMNS[2].items,
-  },
-  {
-    city: "KODAIKANAL",
-    locationParam: "Kodaikanal",
-    items: DESKTOP_COLUMNS[3].items,
-  },
-];
+import { supabase } from "../lib/supabase";
 
 export default function Footer() {
   const brandRef = useRef(null);
   const [isVisible, setIsVisible] = useState(false);
   const [openCity, setOpenCity] = useState(null);
+  const [directoryColumns, setDirectoryColumns] = useState([]);
+  const [mobileCityGroups, setMobileCityGroups] = useState([]);
 
   const toggleCity = (city) => {
     setOpenCity((prev) => (prev === city ? null : city));
   };
+
+  useEffect(() => {
+    let cancelled = false;
+
+    async function loadDirectory() {
+      try {
+        let activeHotels = [];
+
+        // 1. Query hotels joined to hotel_seo
+        try {
+          const { data, error } = await supabase
+            .from("hotels")
+            .select(`
+              id,
+              hotel_name,
+              city,
+              is_active,
+              hotel_seo (
+                city_slug,
+                slug,
+                area
+              )
+            `)
+            .eq("is_active", true)
+            .order("hotel_name", { ascending: true });
+
+          if (!error && Array.isArray(data) && data.length > 0) {
+            activeHotels = data.map((h) => {
+              const seo = Array.isArray(h.hotel_seo) ? h.hotel_seo[0] : h.hotel_seo;
+              return {
+                id: h.id,
+                name: h.hotel_name,
+                city: h.city,
+                area: seo?.area || "",
+                route: seo?.city_slug && seo?.slug
+                  ? `/hotels/${seo.city_slug}/${seo.slug}`
+                  : `/hotel/${h.id}`,
+              };
+            });
+          }
+        } catch {}
+
+        // Fallback: If join is unlinked or permissions pending
+        if (activeHotels.length === 0) {
+          const { data: hList } = await supabase
+            .from("hotels")
+            .select("id, hotel_name, city, is_active")
+            .eq("is_active", true)
+            .order("hotel_name", { ascending: true });
+
+          let seoMap = new Map();
+          try {
+            const { data: seoRows } = await supabase
+              .from("hotel_seo")
+              .select("hotel_id, city_slug, slug, area");
+            if (Array.isArray(seoRows)) {
+              seoMap = new Map(seoRows.map((s) => [s.hotel_id, s]));
+            }
+          } catch {}
+
+          activeHotels = (hList || []).map((h) => {
+            const s = seoMap.get(h.id);
+            return {
+              id: h.id,
+              name: h.hotel_name,
+              city: h.city,
+              area: s?.area || "",
+              route: s?.city_slug && s?.slug
+                ? `/hotels/${s.city_slug}/${s.slug}`
+                : `/hotel/${h.id}`,
+            };
+          });
+        }
+
+        if (cancelled || activeHotels.length === 0) return;
+
+        // Group by hotels.city (Pondicherry, Chennai, Kodaikanal), sorted by name within each city
+        const normalizeCity = (c) => (c || "").trim().toLowerCase();
+
+        const pondicherry = activeHotels
+          .filter((h) => {
+            const c = normalizeCity(h.city);
+            return c.includes("pondicherry") || c.includes("puducherry");
+          })
+          .sort((a, b) => a.name.localeCompare(b.name));
+
+        const chennai = activeHotels
+          .filter((h) => normalizeCity(h.city).includes("chennai"))
+          .sort((a, b) => a.name.localeCompare(b.name));
+
+        const kodaikanal = activeHotels
+          .filter((h) => normalizeCity(h.city).includes("kodai"))
+          .sort((a, b) => a.name.localeCompare(b.name));
+
+        // Desktop layout: Maintain 4-column balanced layout (Pondicherry 1 & 2, Chennai, Kodaikanal)
+        const halfPondy = Math.ceil(pondicherry.length / 2);
+        const pondyCol1 = pondicherry.slice(0, halfPondy);
+        const pondyCol2 = pondicherry.slice(halfPondy);
+
+        const cols = [
+          { title: "PONDICHERRY", items: pondyCol1 },
+          { title: "PONDICHERRY", items: pondyCol2 },
+          { title: "CHENNAI", items: chennai },
+          { title: "KODAIKANAL", items: kodaikanal },
+        ].filter((col) => col.items.length > 0);
+
+        const groups = [
+          { city: "PONDICHERRY", items: pondicherry },
+          { city: "CHENNAI", items: chennai },
+          { city: "KODAIKANAL", items: kodaikanal },
+        ].filter((group) => group.items.length > 0);
+
+        setDirectoryColumns(cols);
+        setMobileCityGroups(groups);
+      } catch (err) {
+        console.error("Footer directory load error:", err);
+      }
+    }
+
+    loadDirectory();
+
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   useEffect(() => {
     const observer = new IntersectionObserver(
@@ -194,6 +197,8 @@ export default function Footer() {
                 draggable="false"
                 width={40}
                 height={40}
+                loading="lazy"
+                decoding="async"
                 className="h-9 w-9 object-contain sm:h-10 sm:w-10 transition-transform duration-500 group-hover:rotate-12"
               />
             </div>
@@ -203,7 +208,7 @@ export default function Footer() {
                 STARLIGHT <span className="text-[#D7A441] font-bold">HOTELS</span>
               </span>
               <span className="text-[9px] font-semibold tracking-[0.3em] text-white/70 uppercase">
-                LUXURY STAYS &amp; RESORTS
+                {NAV_TAGLINE}
               </span>
             </div>
           </a>
@@ -238,7 +243,7 @@ export default function Footer() {
 
           {/* Desktop & Tablet Multi-Column Layout */}
           <div className="hidden md:grid md:grid-cols-2 lg:grid-cols-4 gap-8 lg:gap-10">
-            {DESKTOP_COLUMNS.map((col, colIdx) => (
+            {directoryColumns.map((col, colIdx) => (
               <div key={colIdx} className="space-y-5">
                 <h3 className="text-xs font-bold uppercase tracking-[0.2em] text-[#D7A441]">
                   {col.title}
@@ -270,7 +275,7 @@ export default function Footer() {
 
           {/* Mobile Collapsible / Accordion City Sections */}
           <div className="md:hidden space-y-3">
-            {MOBILE_CITIES.map((cityGroup) => {
+            {mobileCityGroups.map((cityGroup) => {
               const isOpen = openCity === cityGroup.city;
               return (
                 <div
@@ -337,65 +342,118 @@ export default function Footer() {
             <h3 className="text-xs font-bold uppercase tracking-[0.2em] text-[#D7A441]">
               Explore Stays
             </h3>
-            <ul className="mt-5 space-y-3 text-sm text-white/70">
+            <ul className="mt-5 space-y-2.5 text-sm text-white/70">
               <li>
                 <Link
-                  to="/book-hotels?location=Pondicherry"
+                  to="/hotels-in-pondicherry"
                   className="transition hover:text-white hover:translate-x-0.5 inline-block cursor-pointer"
                 >
-                  Pondicherry Hotels
+                  Hotels in Pondicherry
                 </Link>
               </li>
               <li>
                 <Link
-                  to="/book-hotels?location=Chennai"
+                  to="/hotels-in-chennai"
                   className="transition hover:text-white hover:translate-x-0.5 inline-block cursor-pointer"
                 >
-                  Chennai Hotels
+                  Hotels in Chennai
                 </Link>
               </li>
               <li>
                 <Link
-                  to="/book-hotels?location=Kodaikanal"
+                  to="/hotels-in-kodaikanal"
                   className="transition hover:text-white hover:translate-x-0.5 inline-block cursor-pointer"
                 >
-                  Kodaikanal Hotels
+                  Hotels in Kodaikanal
+                </Link>
+              </li>
+              <li>
+                <Link
+                  to="/hotels-in-t-nagar"
+                  className="transition hover:text-white hover:translate-x-0.5 inline-block cursor-pointer"
+                >
+                  Hotels in T Nagar
+                </Link>
+              </li>
+              <li>
+                <Link
+                  to="/budget-hotels-in-pondicherry"
+                  className="transition hover:text-white hover:translate-x-0.5 inline-block cursor-pointer"
+                >
+                  Budget Hotels in Pondicherry
+                </Link>
+              </li>
+              <li>
+                <Link
+                  to="/pondicherry-hotels-with-swimming-pool"
+                  className="transition hover:text-white hover:translate-x-0.5 inline-block cursor-pointer"
+                >
+                  Hotels with Swimming Pool
                 </Link>
               </li>
             </ul>
           </div>
 
-          {/* Column 2: Destinations */}
+          {/* Column 2: Collections & Areas */}
           <div>
             <h3 className="text-xs font-bold uppercase tracking-[0.2em] text-[#D7A441]">
-              Destinations
+              Featured Areas
             </h3>
-            <ul className="mt-5 space-y-3 text-sm text-white/70">
+            <ul className="mt-5 space-y-2.5 text-sm text-white/70">
               <li>
                 <Link
-                  to="/book-hotels?location=Pondicherry"
-                  className="flex items-center gap-2 transition hover:text-white cursor-pointer"
+                  to="/hotels-in-kottakuppam"
+                  className="transition hover:text-white hover:translate-x-0.5 inline-block cursor-pointer"
                 >
-                  <MapPin size={14} className="text-[#D7A441]/80" />
-                  <span>Pondicherry</span>
+                  Hotels in Kottakuppam
                 </Link>
               </li>
               <li>
                 <Link
-                  to="/book-hotels?location=Chennai"
-                  className="flex items-center gap-2 transition hover:text-white cursor-pointer"
+                  to="/hotels-in-auroville"
+                  className="transition hover:text-white hover:translate-x-0.5 inline-block cursor-pointer"
                 >
-                  <MapPin size={14} className="text-[#D7A441]/80" />
-                  <span>Chennai</span>
+                  Hotels in Auroville
                 </Link>
               </li>
               <li>
                 <Link
-                  to="/book-hotels?location=Kodaikanal"
-                  className="flex items-center gap-2 transition hover:text-white cursor-pointer"
+                  to="/beach-hotels-in-pondicherry"
+                  className="transition hover:text-white hover:translate-x-0.5 inline-block cursor-pointer"
                 >
-                  <MapPin size={14} className="text-[#D7A441]/80" />
-                  <span>Kodaikanal</span>
+                  Beach Hotels in Pondicherry
+                </Link>
+              </li>
+              <li>
+                <Link
+                  to="/villas-in-pondicherry"
+                  className="transition hover:text-white hover:translate-x-0.5 inline-block cursor-pointer"
+                >
+                  Villas in Pondicherry
+                </Link>
+              </li>
+              <li>
+                <Link
+                  to="/rooms-in-pondicherry"
+                  className="transition hover:text-white hover:translate-x-0.5 inline-block cursor-pointer"
+                >
+                  Rooms in Pondicherry
+                </Link>
+              </li>
+              <li>
+                <Link
+                  to="/where-to-stay-in-pondicherry"
+                  className="transition hover:text-white hover:translate-x-0.5 inline-block cursor-pointer"
+                >
+                  Where to Stay in Pondicherry
+                </Link>
+              </li>
+              <li>
+                <Link
+                  to="/book-hotels"
+                  className="transition hover:text-white hover:translate-x-0.5 inline-block cursor-pointer text-[#D7A441]"
+                >
+                  View All Starlight Properties →
                 </Link>
               </li>
             </ul>
@@ -423,7 +481,7 @@ export default function Footer() {
                 </Link>
               </li>
               <li>
-                <Link to="/support" className="transition hover:text-white">
+                <Link to="/contact" className="transition hover:text-white">
                   Customer Support
                 </Link>
               </li>

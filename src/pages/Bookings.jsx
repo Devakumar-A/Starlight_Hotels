@@ -1247,7 +1247,7 @@ function Bookings() {
   }
 
   // --------------------------------------------------
-  // MAIN LUXURY BOOKING INTERFACE
+  // MAIN BOOKING INTERFACE
   // --------------------------------------------------
   return (
     <div className="min-h-screen bg-[#F8F7F4] text-neutral-900 flex flex-col justify-between selection:bg-[#D7A441]/20">
@@ -1304,7 +1304,7 @@ function Bookings() {
             <div className="mt-4 flex flex-col sm:flex-row sm:items-end sm:justify-between gap-3 pt-1">
               <div>
                 <span className="text-[10px] sm:text-[11px] font-bold uppercase tracking-wider text-[#B88428]">
-                  Starlight Luxury Stays
+                  Starlight Stays
                 </span>
                 <h1 className="mt-0.5 text-2xl sm:text-3xl font-serif font-normal tracking-tight text-neutral-900">
                   {hotel.hotel_name}
@@ -1340,6 +1340,10 @@ function Bookings() {
                   <img
                     src={hotelImage}
                     alt={category.category_name}
+                    width={384}
+                    height={240}
+                    loading="lazy"
+                    decoding="async"
                     className="h-full w-full object-cover min-h-[200px] transition-transform duration-500 hover:scale-105"
                     onError={() => setHotelImage(null)}
                   />
@@ -1535,7 +1539,7 @@ function Bookings() {
                         />
                       </button>
                     </div>
-                    {/* FLOATING CALENDAR POPOVER (HOME SEARCH LUXURY DESIGN WITH SQUARE DATES) */}
+                    {/* FLOATING CALENDAR POPOVER (HOME SEARCH DESIGN WITH SQUARE DATES) */}
                     {activeDropdown === "calendar" && (
                       <div className="absolute left-0 sm:left-1/2 sm:-translate-x-1/2 top-full mt-2.5 w-full sm:w-[600px] max-w-[calc(100vw-32px)] rounded-3xl border border-white/15 bg-[#0D0E12] p-4 sm:p-6 shadow-[0_25px_60px_rgba(0,0,0,0.95)] backdrop-blur-2xl z-50 text-left animate-in fade-in duration-200">
                         {/* Calendar Header matching Home Search */}

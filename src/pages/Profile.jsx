@@ -273,7 +273,7 @@ export default function Profile() {
 
   return (
     <div className="min-h-screen bg-[#FAF9F7] flex flex-col justify-between text-neutral-900 selection:bg-[#FAF3E7] selection:text-[#0B172B]">
-      {/* 1. UPPER HERO BANNER WITH LUXURY RESORT BACKGROUND */}
+      {/* 1. UPPER HERO BANNER WITH RESORT BACKGROUND */}
       <section
         className="relative w-full overflow-hidden bg-[#FAF9F7]"
         style={{
@@ -550,7 +550,7 @@ export default function Profile() {
             </div>
           )}
 
-          {/* EDIT MODE: Seamless Luxury Form Layout */}
+          {/* EDIT MODE: Form Layout */}
           {editing && (
             <form onSubmit={handleSave} className="mt-7 sm:mt-9">
               <div className="mb-6 flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-neutral-100 pb-4">

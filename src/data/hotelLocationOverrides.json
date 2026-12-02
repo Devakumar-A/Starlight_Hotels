@@ -1,0 +1,419 @@
+{
+  "7a07fdd9-19d0-44d5-ab95-c59a6abb3c40": {
+    "lat": 13.029562799999999,
+    "lng": 80.26640789999999,
+    "placeId": "ChIJn-TXVwBnUjoRqkiONMpJ_Pc",
+    "resolvedAddress": "211/1, Ramakrishna Mutt Rd, Ramakrishna Nagar, Mandaveli, Chennai, Tamil Nadu 600028"
+  },
+  "86d978a6-f9c8-433b-b940-25628f2e8dfb": {
+    "lat": 13.032968799999999,
+    "lng": 80.2316494,
+    "placeId": "ChIJ0zDnGTRnUjoRD1PMjsAPZX4",
+    "resolvedAddress": "7, Sivaji St, T Nagar, T. Nagar, Chennai, Tamil Nadu 600017"
+  },
+  "c4947238-84d8-440e-8b17-093ec1bdb543": {
+    "lat": 13.0450258,
+    "lng": 80.2306223,
+    "placeId": "ChIJyxSMbfhmUjoR5ZL8sbniWf0",
+    "resolvedAddress": "26, Ramachandra St, T. Nagar, Chennai, Tamil Nadu 600017"
+  },
+  "bee4bb75-2e78-4d53-a4b3-ba5a6a567302": {
+    "lat": 11.989492499999999,
+    "lng": 79.84780649999999,
+    "placeId": "ChIJ7bUk0H5lUzoRQO3xp9z_mjc",
+    "resolvedAddress": "No: 73&74, Kannaya Nagar, Auroville, Bommayapalayam, Puducherry, Tamil Nadu 605104",
+    "extraLandmarks": [
+      {
+        "tab": "transport",
+        "cat": "Bus",
+        "name": "Puducherry New Bus Stand",
+        "lat": 11.933135,
+        "lng": 79.8159418
+      },
+      {
+        "tab": "transport",
+        "cat": "Airport",
+        "name": "Chennai International Airport",
+        "lat": 12.993374,
+        "lng": 80.1725867,
+        "preserve": true
+      }
+    ]
+  },
+  "437c8e6b-8c72-46ce-aca2-bb0a21c41094": {
+    "lat": 13.0411092,
+    "lng": 80.2391432,
+    "placeId": "ChIJJ34dyBdnUjoRetbkjAYRyx8",
+    "resolvedAddress": "33, Raja Bather St, T. Nagar, Chennai, Tamil Nadu 600017"
+  },
+  "22b30f73-e3eb-4bf7-a914-f0afd17b4def": {
+    "lat": 11.9554496,
+    "lng": 79.8274548,
+    "placeId": "ChIJawinfWphUzoRv9JNmYWeAUI",
+    "resolvedAddress": "33, East Coast Rd, Karuvadikuppam, Puducherry, 605003",
+    "extraLandmarks": [
+      {
+        "tab": "transport",
+        "cat": "Bus",
+        "name": "Puducherry New Bus Stand",
+        "lat": 11.933135,
+        "lng": 79.8159418
+      },
+      {
+        "tab": "transport",
+        "cat": "Airport",
+        "name": "Chennai International Airport",
+        "lat": 12.993374,
+        "lng": 80.1725867,
+        "preserve": true
+      }
+    ]
+  },
+  "13500953-6932-479a-acbb-dd3056a2cf51": {
+    "lat": 13.0166946,
+    "lng": 80.1775124,
+    "placeId": "ChIJ71wUCwFhUjoRZ0pYTQ7mDrA",
+    "resolvedAddress": "Yashika Building, 70/1, Manapakkam Main Rd, Parthasarathy Nagar, Ramapuram, Manapakkam, Chennai, Tamil Nadu 600125"
+  },
+  "57dd75ca-fd03-47bf-8df2-1bcad7ff027c": {
+    "lat": 11.9935818,
+    "lng": 79.8522309,
+    "placeId": "ChIJa0pmQetlUzoRk4HN_bBuS5w",
+    "resolvedAddress": "Mariamman Kovil St, opposite to Beach, Puducherry, Bommayapalayam, Tamil Nadu 605104",
+    "extraLandmarks": [
+      {
+        "tab": "transport",
+        "cat": "Bus",
+        "name": "Puducherry New Bus Stand",
+        "lat": 11.933135,
+        "lng": 79.8159418
+      },
+      {
+        "tab": "transport",
+        "cat": "Airport",
+        "name": "Chennai International Airport",
+        "lat": 12.993374,
+        "lng": 80.1725867,
+        "preserve": true
+      }
+    ]
+  },
+  "9b1553bd-578a-41bd-8852-790f25da2005": {
+    "lat": 11.9708445,
+    "lng": 79.8444446,
+    "placeId": "ChIJzfUWs31jUzoR9kt4_BKC_Hw",
+    "resolvedAddress": "95, Serenity Beach Rd, opposite Serenity Beach, Kottakuppam, Puducherry, Kottakuppam, Tamil Nadu 605104",
+    "extraLandmarks": [
+      {
+        "tab": "transport",
+        "cat": "Bus",
+        "name": "Puducherry New Bus Stand",
+        "lat": 11.933135,
+        "lng": 79.8159418
+      },
+      {
+        "tab": "transport",
+        "cat": "Airport",
+        "name": "Chennai International Airport",
+        "lat": 12.993374,
+        "lng": 80.1725867,
+        "preserve": true
+      }
+    ]
+  },
+  "4b6283cb-639a-47dd-bf6d-343478c0874a": {
+    "lat": 10.25085,
+    "lng": 77.4608136,
+    "placeId": "ChIJWx7aiPVmBzsRAF1RoO9cII8",
+    "resolvedAddress": "STARLIGHT HOTELS, Kodaikanal, Vilpatti, Tamil Nadu 624101"
+  },
+  "1e86a6df-a2c7-42ea-a187-3b56d97e75ac": {
+    "lat": 11.968401499999999,
+    "lng": 79.8305886,
+    "placeId": "ChIJ1yix88pjUzoRW2_pUt46Edk",
+    "resolvedAddress": "Viswanath Nagar, Kottakuppam, Puducherry, Kottakuppam, Tamil Nadu 605104",
+    "extraLandmarks": [
+      {
+        "tab": "transport",
+        "cat": "Bus",
+        "name": "Puducherry New Bus Stand",
+        "lat": 11.933135,
+        "lng": 79.8159418
+      },
+      {
+        "tab": "transport",
+        "cat": "Airport",
+        "name": "Chennai International Airport",
+        "lat": 12.993374,
+        "lng": 80.1725867,
+        "preserve": true
+      }
+    ]
+  },
+  "b4acb26a-fdf1-465f-bc9d-6d891779d7e3": {
+    "lat": 11.938697399999999,
+    "lng": 79.81372879999999,
+    "placeId": "ChIJe0v4PCxhUzoRbNokZmVFPVY",
+    "resolvedAddress": "50, Lenin St, Kuyavarpalayam, Puducherry, 605013",
+    "extraLandmarks": [
+      {
+        "tab": "transport",
+        "cat": "Bus",
+        "name": "Puducherry New Bus Stand",
+        "lat": 11.933135,
+        "lng": 79.8159418
+      },
+      {
+        "tab": "transport",
+        "cat": "Airport",
+        "name": "Chennai International Airport",
+        "lat": 12.993374,
+        "lng": 80.1725867,
+        "preserve": true
+      }
+    ]
+  },
+  "c82b2c6d-3503-4943-8a2b-ec73cec3bb3a": {
+    "lat": 12.9318834,
+    "lng": 80.2294261,
+    "placeId": "ChIJ3b7xUVVdUjoRKDfcLE9i_DI",
+    "resolvedAddress": "Plot No. 95 & 96, Chandrasekaran Nagar Second St, Bharathi Nagar, Chandrasekar Nagar, Nehru Nagar, Thoraipakkam, Chennai, Tamil Nadu 600097"
+  },
+  "f9a3b244-de2a-43bd-bd4a-55a08de6f216": {
+    "lat": 11.9686118,
+    "lng": 79.8316811,
+    "placeId": "ChIJ9YuR8o1jUzoR1sSRKLRPa7I",
+    "landmarks": [
+      {
+        "tab": "landmarks",
+        "cat": "Top Attractions",
+        "name": "Serenity Beach",
+        "lat": 11.9706088,
+        "lng": 79.8446202,
+        "km": 1.4,
+        "id": "p0",
+        "color": "#e4572e"
+      },
+      {
+        "tab": "landmarks",
+        "cat": "Top Attractions",
+        "name": "Sri Aurobindo Ashram",
+        "lat": 11.9367071,
+        "lng": 79.8342398,
+        "km": 3.6,
+        "id": "p1",
+        "color": "#1a73e8"
+      },
+      {
+        "tab": "landmarks",
+        "cat": "Top Attractions",
+        "name": "White Town (French Colony)",
+        "lat": 11.9338,
+        "lng": 79.8342,
+        "km": 3.9,
+        "id": "p2",
+        "color": "#17a589"
+      },
+      {
+        "tab": "landmarks",
+        "cat": "Top Attractions",
+        "name": "Promenade Beach",
+        "lat": 11.9321674,
+        "lng": 79.8360554,
+        "km": 4.1,
+        "id": "p3",
+        "color": "#8e44ad"
+      },
+      {
+        "tab": "landmarks",
+        "cat": "Top Attractions",
+        "name": "Matrimandir (Auroville)",
+        "lat": 12.0070306,
+        "lng": 79.8106341,
+        "km": 4.8,
+        "id": "p4",
+        "color": "#f39c12"
+      },
+      {
+        "tab": "landmarks",
+        "cat": "Places of Worship",
+        "name": "Manakula Vinayagar Temple",
+        "lat": 11.9358379,
+        "lng": 79.8335964,
+        "km": 3.7,
+        "id": "p5",
+        "color": "#c0392b"
+      },
+      {
+        "tab": "landmarks",
+        "cat": "Places of Worship",
+        "name": "Our Lady of Immaculate Conception Cathedral",
+        "lat": 11.9330956,
+        "lng": 79.8301899,
+        "km": 4,
+        "id": "p6",
+        "color": "#16a085"
+      },
+      {
+        "tab": "landmarks",
+        "cat": "Places of Worship",
+        "name": "Our Lady of Angels Church",
+        "lat": 11.9300906,
+        "lng": 79.8343445,
+        "km": 4.3,
+        "id": "p7",
+        "color": "#d35400"
+      },
+      {
+        "tab": "landmarks",
+        "cat": "Places of Worship",
+        "name": "Basilica of the Sacred Heart of Jesus",
+        "lat": 11.9262753,
+        "lng": 79.827012,
+        "km": 4.7,
+        "id": "p8",
+        "color": "#2c3e50"
+      },
+      {
+        "tab": "landmarks",
+        "cat": "Hospitals",
+        "name": "Padmavathi Hospital",
+        "lat": 11.9548989,
+        "lng": 79.8321191,
+        "km": 1.5,
+        "id": "p9",
+        "color": "#27ae60"
+      },
+      {
+        "tab": "landmarks",
+        "cat": "Hospitals",
+        "name": "AUM Hospital",
+        "lat": 11.9531761,
+        "lng": 79.8366768,
+        "km": 1.8,
+        "id": "p10",
+        "color": "#6c5ce7"
+      },
+      {
+        "tab": "landmarks",
+        "cat": "Hospitals",
+        "name": "LifeLine Hospital",
+        "lat": 11.9516767,
+        "lng": 79.8161363,
+        "km": 2.5,
+        "id": "p11",
+        "color": "#e84393"
+      },
+      {
+        "tab": "landmarks",
+        "cat": "Hospitals",
+        "name": "PIMS city centre",
+        "lat": 11.9464488,
+        "lng": 79.811299,
+        "km": 3.3,
+        "id": "p12",
+        "color": "#e4572e"
+      },
+      {
+        "tab": "landmarks",
+        "cat": "Hospitals",
+        "name": "S.S. Remedy Hospital",
+        "lat": 11.9408229,
+        "lng": 79.8127892,
+        "km": 3.7,
+        "id": "p13",
+        "color": "#1a73e8"
+      },
+      {
+        "tab": "transport",
+        "cat": "Railway",
+        "name": "Puducherry Railway Station",
+        "lat": 11.92503,
+        "lng": 79.8281565
+      },
+      {
+        "tab": "transport",
+        "cat": "Railway",
+        "name": "Chinnababu Samudram Railway Station",
+        "lat": 11.9196011,
+        "lng": 79.6866894
+      },
+      {
+        "tab": "transport",
+        "cat": "Bus",
+        "name": "Old Bus Stand",
+        "lat": 11.9297481,
+        "lng": 79.8239961
+      },
+      {
+        "tab": "transport",
+        "cat": "Bus",
+        "name": "Puducherry New Bus Stand",
+        "lat": 11.933135,
+        "lng": 79.8159418
+      },
+      {
+        "tab": "transport",
+        "cat": "Airport",
+        "name": "Puducherry Airport",
+        "lat": 11.9687713,
+        "lng": 79.8121971
+      },
+      {
+        "tab": "transport",
+        "cat": "Airport",
+        "name": "Chennai International Airport",
+        "lat": 12.993374,
+        "lng": 80.1725867,
+        "preserve": true
+      }
+    ],
+    "resolvedAddress": "1 221/1, Plot No. A4, Amritha Garden, Jamith Nagar, Kottakuppam, Puducherry, Tamil Nadu 605104"
+  },
+  "1799721d-e784-4ac2-8e98-6f1a754c62a4": {
+    "lat": 11.953368699999999,
+    "lng": 79.8195643,
+    "placeId": "ChIJmXe1Dw5hUzoRxLL6fGqf1EA",
+    "resolvedAddress": "7, East Coast Rd, opp. to ECR Water Tank, Pethuchettypet, Lawspet, Puducherry, 605008",
+    "extraLandmarks": [
+      {
+        "tab": "transport",
+        "cat": "Bus",
+        "name": "Puducherry New Bus Stand",
+        "lat": 11.933135,
+        "lng": 79.8159418
+      },
+      {
+        "tab": "transport",
+        "cat": "Airport",
+        "name": "Chennai International Airport",
+        "lat": 12.993374,
+        "lng": 80.1725867,
+        "preserve": true
+      }
+    ]
+  },
+  "43426af8-5967-4389-a18c-5021a7e35cd5": {
+    "lat": 11.984179899999999,
+    "lng": 79.8456018,
+    "placeId": "ChIJ3ZWQkq5lUzoRgyRDsdz-TVE",
+    "resolvedAddress": "Bus Stop, No:1, ECR Main Road, Periyamudaliyar chavadi, Periyamudaliyar chavadi Bus stop, Auroville, Kottakuppam, Tamil Nadu 605104",
+    "extraLandmarks": [
+      {
+        "tab": "transport",
+        "cat": "Bus",
+        "name": "Puducherry New Bus Stand",
+        "lat": 11.933135,
+        "lng": 79.8159418
+      },
+      {
+        "tab": "transport",
+        "cat": "Airport",
+        "name": "Chennai International Airport",
+        "lat": 12.993374,
+        "lng": 80.1725867,
+        "preserve": true
+      }
+    ]
+  }
+}
