@@ -356,6 +356,40 @@ async function prerenderPage(browser, baseUrl, route) {
   }
 }
 
+async function launchBrowser() {
+  const envExecutable =
+    process.env.CHROME_PATH || process.env.PUPPETEER_EXECUTABLE_PATH;
+  const baseArgs = [
+    "--no-sandbox",
+    "--disable-setuid-sandbox",
+    "--disable-dev-shm-usage",
+  ];
+
+  try {
+    return await puppeteer.launch({
+      headless: true,
+      ...(envExecutable ? { executablePath: envExecutable } : {}),
+      args: baseArgs,
+    });
+  } catch (launchErr) {
+    if (process.platform !== "linux") {
+      throw launchErr;
+    }
+
+    console.warn(
+      `[prerender] Default Chromium launch failed (${launchErr.message}); retrying with @sparticuz/chromium...`
+    );
+    const { default: chromium } = await import("@sparticuz/chromium");
+    const executablePath = await chromium.executablePath();
+    return puppeteer.launch({
+      args: [...new Set([...(chromium.args || []), ...baseArgs])],
+      defaultViewport: chromium.defaultViewport || { width: 1280, height: 800 },
+      executablePath,
+      headless: chromium.headless ?? true,
+    });
+  }
+}
+
 // ---------------------------------------------------------------------------
 // 4. Main Prerender Execution Flow
 // ---------------------------------------------------------------------------
@@ -385,10 +419,7 @@ async function main() {
 
   console.log(`[prerender] Queued ${uniqueRoutes.length} routes (${hotelRoutes.length} hotel slug routes, ${HUB_ROUTES.length} hubs, ${STATIC_CORE_PAGES.length} core pages)`);
 
-  const browser = await puppeteer.launch({
-    headless: true,
-    args: ["--no-sandbox", "--disable-setuid-sandbox", "--disable-dev-shm-usage"],
-  });
+  const browser = await launchBrowser();
 
   let succeeded = 0;
   let failed = 0;
