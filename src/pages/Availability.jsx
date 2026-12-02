@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { Link, useSearchParams } from "react-router-dom";
+import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import {
   ArrowRight,
   ArrowUpDown,
@@ -96,7 +96,79 @@ function parseSortableRating(ratingRow) {
 }
 
 function Availability() {
+  const navigate = useNavigate();
   const [searchParams] = useSearchParams();
+  const cardGestureRef = useRef({
+    hotelId: null,
+    x: 0,
+    y: 0,
+    scrollY: 0,
+    moved: false,
+  });
+
+  function handleCardPointerDown(e, id) {
+    cardGestureRef.current = {
+      hotelId: id,
+      x: e.clientX ?? 0,
+      y: e.clientY ?? 0,
+      scrollY: typeof window !== "undefined" ? window.scrollY : 0,
+      moved: false,
+    };
+  }
+
+  function handleCardPointerMove(e) {
+    const gesture = cardGestureRef.current;
+    if (!gesture || gesture.moved) return;
+    const dx = Math.abs((e.clientX ?? 0) - gesture.x);
+    const dy = Math.abs((e.clientY ?? 0) - gesture.y);
+    if (dx > 8 || dy > 8) {
+      gesture.moved = true;
+    }
+  }
+
+  function handleCardPointerCancel() {
+    cardGestureRef.current.moved = true;
+  }
+
+  function handleCardClick(e, targetPath, id) {
+    if (e.defaultPrevented) return;
+    if (
+      e.target instanceof Element &&
+      e.target.closest(
+        'a, button, input, select, textarea, label, summary, [role="button"], [role="link"]'
+      )
+    ) {
+      return;
+    }
+    if (
+      e.metaKey ||
+      e.ctrlKey ||
+      e.shiftKey ||
+      e.altKey ||
+      (typeof e.button === "number" && e.button !== 0)
+    ) {
+      return;
+    }
+    const gesture = cardGestureRef.current;
+    const currentScrollY = typeof window !== "undefined" ? window.scrollY : 0;
+    const dx = Math.abs((e.clientX ?? 0) - gesture.x);
+    const dy = Math.abs((e.clientY ?? 0) - gesture.y);
+    if (
+      gesture.hotelId === id &&
+      (gesture.moved ||
+        dx > 8 ||
+        dy > 8 ||
+        Math.abs(currentScrollY - gesture.scrollY) > 4)
+    ) {
+      return;
+    }
+    const selectedText =
+      typeof window !== "undefined" ? window.getSelection()?.toString() : "";
+    if (selectedText && selectedText.trim().length > 0) {
+      return;
+    }
+    navigate(targetPath);
+  }
 
   const initialLocation = searchParams.get("location") || searchParams.get("destination") || "";
   const initialHotel = searchParams.get("hotel") || "";
@@ -1126,11 +1198,27 @@ function Availability() {
 
                   const hotelImage = hotelImages[hotel.id];
                   const googleRating = googleRatingsMap?.get(hotel.id);
+                  const roomsParam = searchParams.get("rooms");
+                  const hotelPath = getHotelPath(
+                    hotel,
+                    seoMap,
+                    `checkIn=${encodeURIComponent(
+                      checkIn
+                    )}&checkOut=${encodeURIComponent(
+                      checkOut
+                    )}&guests=${encodeURIComponent(guests)}${
+                      roomsParam ? `&rooms=${encodeURIComponent(roomsParam)}` : ""
+                    }`
+                  );
 
                   return (
                     <article
                       key={hotel.id}
-                      className={`group overflow-hidden rounded-[28px] border border-[#EADBCC] bg-[#FFFDF9] shadow-[0_4px_24px_rgba(11,21,39,0.04)] hover:shadow-[0_20px_48px_rgba(11,21,39,0.08)] hover:border-[#D7A441]/50 transition-all duration-300 p-4 sm:p-5 lg:p-6 flex flex-col ${
+                      onPointerDown={(e) => handleCardPointerDown(e, hotel.id)}
+                      onPointerMove={handleCardPointerMove}
+                      onPointerCancel={handleCardPointerCancel}
+                      onClick={(e) => handleCardClick(e, hotelPath, hotel.id)}
+                      className={`group cursor-pointer overflow-hidden rounded-[28px] border border-[#EADBCC] bg-[#FFFDF9] shadow-[0_4px_24px_rgba(11,21,39,0.04)] hover:shadow-[0_20px_48px_rgba(11,21,39,0.08)] hover:border-[#D7A441]/50 transition-all duration-300 p-4 sm:p-5 lg:p-6 flex flex-col ${
                         viewMode === "grid" ? "" : "md:flex-row gap-6 lg:gap-8 items-stretch"
                       }`}
                     >
@@ -1395,19 +1483,7 @@ function Availability() {
 
                               {/* Real Link to Hotel Details Page (Navy Rounded-Full Pill with Gold Text & Arrow) */}
                               <Link
-                                to={getHotelPath(
-                                  hotel,
-                                  seoMap,
-                                  `checkIn=${encodeURIComponent(
-                                    checkIn
-                                  )}&checkOut=${encodeURIComponent(
-                                    checkOut
-                                  )}&guests=${encodeURIComponent(guests)}${
-                                    searchParams.get("rooms")
-                                      ? `&rooms=${encodeURIComponent(searchParams.get("rooms"))}`
-                                      : ""
-                                  }`
-                                )}
+                                to={hotelPath}
                                 className="rounded-full bg-[#0B1527] hover:bg-[#162744] text-[#F3CF7A] px-6 py-2.5 text-xs sm:text-sm font-semibold shadow-md hover:shadow-lg transition-all flex items-center justify-center gap-2 whitespace-nowrap active:scale-98 cursor-pointer mt-1"
                               >
                                 <span>View Hotel</span>
