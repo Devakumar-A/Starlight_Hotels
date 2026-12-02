@@ -87,7 +87,7 @@ img, svg, video, canvas, audio, iframe, embed, object {
   scrollbar-width: none;
 }
 
-/* Custom luxury sidebar scrollbar */
+/* Custom sidebar scrollbar */
 .sidebar-scrollbar::-webkit-scrollbar {
   width: 5px;
 }

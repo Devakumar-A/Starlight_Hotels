@@ -5,9 +5,9 @@ import { setSeo } from "../lib/seo";
 const ROUTE_SEO_MAP = {
   // 1. Home
   "/": {
-    title: "Starlight Hotels | Luxury Stays & Resorts in South India",
+    title: "Starlight Hotels | Pondicherry, Chennai & Kodaikanal Stays",
     description:
-      "Discover handpicked luxury hotels, boutique stays, and hillside resorts across Chennai, Pondicherry, and Kodaikanal. Book direct with Starlight Hotels.",
+      "Book hotels, stays, and hillside resorts across Chennai, Pondicherry, and Kodaikanal. Book direct with Starlight Hotels.",
     canonicalPath: "/",
   },
 
@@ -15,19 +15,19 @@ const ROUTE_SEO_MAP = {
   "/book-hotels": {
     title: "Book Hotels | Starlight Hotels",
     description:
-      "Explore available luxury boutique hotels and hillside resorts across Chennai, Pondicherry, and Kodaikanal. Book directly with Starlight Hotels.",
+      "Explore available hotels, stays, and hillside resorts across Chennai, Pondicherry, and Kodaikanal. Book directly with Starlight Hotels.",
     canonicalPath: "/book-hotels",
   },
   "/hotels": {
     title: "Book Hotels | Starlight Hotels",
     description:
-      "Explore available luxury boutique hotels and hillside resorts across Chennai, Pondicherry, and Kodaikanal. Book directly with Starlight Hotels.",
+      "Explore available hotels, stays, and hillside resorts across Chennai, Pondicherry, and Kodaikanal. Book directly with Starlight Hotels.",
     canonicalPath: "/book-hotels",
   },
   "/availability": {
     title: "Book Hotels | Starlight Hotels",
     description:
-      "Explore available luxury boutique hotels and hillside resorts across Chennai, Pondicherry, and Kodaikanal. Book directly with Starlight Hotels.",
+      "Explore available hotels, stays, and hillside resorts across Chennai, Pondicherry, and Kodaikanal. Book directly with Starlight Hotels.",
     canonicalPath: "/book-hotels",
   },
 
@@ -35,13 +35,13 @@ const ROUTE_SEO_MAP = {
   "/about-us": {
     title: "About Us | Starlight Hotels",
     description:
-      "Learn about Starlight Hotels, where timeless hospitality meets modern luxury. Discover thoughtful stays crafted around warmth, comfort, and memorable moments.",
+      "Learn about Starlight Hotels, delivering warm hospitality across South India. Discover thoughtful stays crafted around comfort and memorable moments.",
     canonicalPath: "/about-us",
   },
   "/about": {
     title: "About Us | Starlight Hotels",
     description:
-      "Learn about Starlight Hotels, where timeless hospitality meets modern luxury. Discover thoughtful stays crafted around warmth, comfort, and memorable moments.",
+      "Learn about Starlight Hotels, delivering warm hospitality across South India. Discover thoughtful stays crafted around comfort and memorable moments.",
     canonicalPath: "/about-us",
   },
 
@@ -89,13 +89,13 @@ const ROUTE_SEO_MAP = {
   "/partner-with-us": {
     title: "Partner With Us | Starlight Hotels",
     description:
-      "Partner with Starlight Hotels. Join South India's luxury hospitality network to maximize occupancy, revenue growth, and brand prestige for your property.",
+      "Partner with Starlight Hotels. Join our hospitality network to maximize occupancy, revenue growth, and visibility for your property.",
     canonicalPath: "/partner-with-us",
   },
   "/partners": {
     title: "Partner With Us | Starlight Hotels",
     description:
-      "Partner with Starlight Hotels. Join South India's luxury hospitality network to maximize occupancy, revenue growth, and brand prestige for your property.",
+      "Partner with Starlight Hotels. Join our hospitality network to maximize occupancy, revenue growth, and visibility for your property.",
     canonicalPath: "/partner-with-us",
   },
 
@@ -143,7 +143,7 @@ const ROUTE_SEO_MAP = {
   "/signup": {
     title: "Sign Up | Starlight Hotels",
     description:
-      "Create a Starlight Hotels account to unlock member rates and enjoy personalized boutique hospitality experiences.",
+      "Create a Starlight Hotels account to unlock member rates and enjoy personalized hospitality experiences.",
     noindex: true,
   },
   "/bookings": {
@@ -155,7 +155,7 @@ const ROUTE_SEO_MAP = {
   "/booking": {
     title: "Booking | Starlight Hotels",
     description:
-      "Complete your room reservation with Starlight Hotels for handpicked luxury stays in South India.",
+      "Complete your room reservation with Starlight Hotels for comfortable stays in South India.",
     noindex: true,
   },
   "/my-bookings": {
@@ -182,8 +182,19 @@ export default function RouteSeo() {
   const { pathname } = useLocation();
 
   useEffect(() => {
-    // Hotel detail routes are handled independently by HotelDetails.jsx
-    if (pathname.startsWith("/hotel/")) {
+    // Hotel detail routes and destination hub routes are handled independently by their own Helmet tags
+    if (
+      pathname.startsWith("/hotel/") ||
+      pathname.startsWith("/hotels/") ||
+      pathname.startsWith("/hotels-in-") ||
+      pathname.startsWith("/pondicherry-hotels-") ||
+      pathname.startsWith("/beach-hotels-") ||
+      pathname.startsWith("/villas-in-") ||
+      pathname.startsWith("/budget-hotels-") ||
+      pathname.startsWith("/rooms-in-") ||
+      pathname.startsWith("/where-to-stay-in-") ||
+      pathname.startsWith("/destinations/")
+    ) {
       return;
     }
 
@@ -202,7 +213,7 @@ export default function RouteSeo() {
       setSeo({
         title: "Page Not Found | Starlight Hotels",
         description:
-          "The requested destination or page could not be located. Explore luxury boutique hotels and resorts across Chennai, Pondicherry, and Kodaikanal.",
+          "The requested destination or page could not be located. Explore hotels and resorts across Chennai, Pondicherry, and Kodaikanal.",
         noindex: true,
         canonicalPath: null,
         jsonLd: null,

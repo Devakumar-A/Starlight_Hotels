@@ -301,7 +301,7 @@ export default function MyBookings() {
 
   return (
     <div className="min-h-screen bg-[#FAF8F3] flex flex-col justify-between text-[#10213D] selection:bg-[#FAF3E7] selection:text-[#07172D]">
-      {/* 1. UPPER HERO BANNER WITH LUXURY RESORT BACKGROUND */}
+      {/* 1. UPPER HERO BANNER WITH RESORT BACKGROUND */}
       <section
         className="relative w-full overflow-hidden bg-[#FAF8F3]"
         style={{

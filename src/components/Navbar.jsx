@@ -17,6 +17,7 @@ import {
 } from "lucide-react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import starlightLogo from "../assets/brand/starlight-logo-90.webp";
+import { NAV_TAGLINE } from "../config/brand";
 
 const AuthModal = lazy(() => import("./AuthModal"));
 
@@ -196,7 +197,7 @@ export default function Navbar() {
                 </span>
               </div>
               <span className="text-[7px] sm:text-[8.5px] lg:text-[9px] font-semibold tracking-[0.2em] sm:tracking-[0.26em] text-white/50 uppercase leading-none mt-0.5 truncate">
-                LUXURY STAYS &amp; RESORTS
+                {NAV_TAGLINE}
               </span>
             </div>
           </Link>
@@ -467,7 +468,7 @@ export default function Navbar() {
             />
             <div className="lg:hidden absolute left-0 right-0 top-full bg-[#0B0E14]/98 backdrop-blur-2xl border-b border-[#D7A441]/25 shadow-[0_30px_70px_rgba(0,0,0,0.92)] px-4 sm:px-6 py-4 space-y-3.5 max-h-[calc(100dvh-70px)] overflow-y-auto z-40 animate-in slide-in-from-top-2 duration-200 text-white">
 
-              {/* If User is Signed In: Compact Luxury Profile Card */}
+              {/* If User is Signed In: Compact Profile Card */}
               {user && (
                 <div className="rounded-2xl border border-white/10 bg-white/[0.04] p-3 flex items-center justify-between gap-3 shadow-inner">
                   <div className="flex items-center gap-2.5 min-w-0">
@@ -542,7 +543,7 @@ export default function Navbar() {
                     </div>
                     <div>
                       <span className="text-sm tracking-wide block leading-tight">Book Hotels</span>
-                      <span className="text-[11px] text-white/70 block font-normal mt-0.5">Explore luxury sanctuaries</span>
+                      <span className="text-[11px] text-white/70 block font-normal mt-0.5">Explore our stays</span>
                     </div>
                   </div>
                   <span className="text-[10px] tracking-wider uppercase font-bold text-[#F3CF7A] bg-[#D4A247]/20 px-2.5 py-1 rounded-full border border-[#D4A247]/30">

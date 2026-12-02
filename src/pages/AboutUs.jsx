@@ -141,7 +141,7 @@ function AboutUs() {
               className="max-w-4xl text-3xl sm:text-5xl lg:text-6xl xl:text-7xl font-semibold leading-[1.1] tracking-tight"
             >
               Where Timeless Hospitality Meets{" "}
-              <span className="text-[#D8B36A]">Modern Luxury</span>
+              <span className="text-[#D8B36A]">Modern Comfort</span>
             </motion.h1>
 
             <motion.p

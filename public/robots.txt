@@ -12,5 +12,6 @@ Disallow: /bookings
 Disallow: /booking
 Disallow: /my-bookings
 Disallow: /profile
+Disallow: /_spa_index.html
 
 Sitemap: https://starlighthotels.in/sitemap.xml

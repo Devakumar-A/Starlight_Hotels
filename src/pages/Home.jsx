@@ -10,6 +10,7 @@ import {
 import Hero from "../components/Hero";
 import Footer from "../components/Footer";
 import { cldUrl, cldSrcSet } from "../lib/cloudinary";
+import { getHotelPath } from "../services/hotelService";
 
 import chennaiImg from "../assets/hero/chennai/Chennai_01.webp";
 import chennaiImg480 from "../assets/hero/chennai/Chennai_01-480.webp";
@@ -99,9 +100,8 @@ function MobileDeck({ features }) {
               aria-label={`Go to feature ${i + 1}`}
             >
               <span
-                className={`h-1.5 rounded-full transition-all duration-300 pointer-events-none ${
-                  activeIndex === i ? "w-6 bg-[#D7A441]" : "w-2 bg-neutral-300"
-                }`}
+                className={`h-1.5 rounded-full transition-all duration-300 pointer-events-none ${activeIndex === i ? "w-6 bg-[#D7A441]" : "w-2 bg-neutral-300"
+                  }`}
               />
             </button>
           ))}
@@ -127,6 +127,7 @@ const FEATURED_HOTEL_NAMES = [
 function Home() {
   const [hotels, setHotels] = useState([]);
   const [hotelImages, setHotelImages] = useState({});
+  const [seoMap, setSeoMap] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [showAllFeatured, setShowAllFeatured] = useState(false);
@@ -172,9 +173,16 @@ function Home() {
         setLoading(true);
         setError("");
 
-        const { getHotels, getHotelsMedia } = await import("../services/hotelService");
+        const { getHotels, getHotelsMedia, getHotelSeoMap } = await import("../services/hotelService");
         const data = await getHotels();
         setHotels(data || []);
+
+        try {
+          const sMap = await getHotelSeoMap();
+          setSeoMap(sMap);
+        } catch (seoErr) {
+          console.error("Error loading hotel SEO:", seoErr);
+        }
 
         // Load media asynchronously in a single batch query
         try {
@@ -205,7 +213,7 @@ function Home() {
     {
       number: "01",
       title: "Comfortable Rooms",
-      text: "Stay in thoughtfully selected rooms designed for comfort, luxury bedding, and quiet relaxation.",
+      text: "Stay in thoughtfully selected rooms designed for comfort, clean bedding, and quiet relaxation.",
     },
     {
       number: "02",
@@ -325,7 +333,7 @@ function Home() {
                             <div className="relative flex h-full w-full items-center justify-center">
                               <div className="absolute inset-0 bg-gradient-to-r from-transparent via-neutral-200/40 to-transparent placeholder-shimmer" />
                               <span className="relative text-sm font-medium tracking-wide text-neutral-400 transition-colors duration-300 group-hover:text-neutral-600">
-                                Luxury Starlight Property
+                                Starlight Property
                               </span>
                             </div>
                           )}
@@ -353,7 +361,7 @@ function Home() {
 
                           <div className="mt-6 flex gap-2.5 sm:gap-3">
                             <Link
-                              to={`/hotel/${hotel.id}`}
+                              to={getHotelPath(hotel, seoMap)}
                               aria-label={`Explore ${hotel.hotel_name}`}
                               className="flex flex-1 cursor-pointer items-center justify-center rounded-xl border border-neutral-300 bg-neutral-50/50 px-3 sm:px-4 py-2.5 sm:py-3 text-xs sm:text-sm font-semibold text-neutral-800 transition-all duration-300 hover:border-neutral-400 hover:bg-white active:scale-95 text-center min-w-0 shadow-2xs"
                             >
@@ -533,10 +541,10 @@ function Home() {
                 <span>The Starlight Story</span>
               </div>
               <h2 className="text-2xl sm:text-3xl lg:text-4xl font-semibold tracking-tight font-sans">
-                Where Timeless Hospitality Meets <span className="text-[#D8B36A]">Modern Luxury</span>
+                Where Timeless Hospitality Meets <span className="text-[#D8B36A]">Modern Comfort</span>
               </h2>
               <p className="mt-3.5 text-sm sm:text-base leading-relaxed text-white/70">
-                Discover curated stays across South India’s most distinctive destinations — Chennai, Pondicherry, and Kodaikanal. Crafted around warmth, comfort, and unforgettable memories.
+                Find hotels, resorts and villas across our destinations.
               </p>
             </div>
             <div className="flex flex-col sm:flex-row gap-4 shrink-0">

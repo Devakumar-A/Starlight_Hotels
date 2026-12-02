@@ -27,6 +27,9 @@ import {
   calculateRoomPrice,
   getCategoryOccupancyLimits,
   canCategoryAccommodate,
+  getHotelSeoMap,
+  getHotelPath,
+  getHotelsGoogleRatingsMap,
 } from "../services/hotelService";
 
 import Footer from "../components/Footer";
@@ -54,24 +57,6 @@ function formatDate(date) {
   return `${day}-${month}-${year}`;
 }
 
-// Guest Rating system
-function getStarlightRating(id) {
-  if (!id) return { score: "4.8", reviews: 142 };
-
-  let hash = 0;
-  const str = String(id);
-  for (let i = 0; i < str.length; i++) {
-    hash = (hash << 5) - hash + str.charCodeAt(i);
-    hash |= 0;
-  }
-  const absHash = Math.abs(hash);
-  const scorePresets = [4.7, 4.8, 4.9, 4.6, 4.8, 5.0, 4.7, 4.9, 4.8, 4.6];
-  const score = (scorePresets[absHash % scorePresets.length]).toFixed(1);
-  const reviews = 68 + (absHash % 160);
-
-  return { score, reviews };
-}
-
 const sortOptions = [
   {
     value: "recommended",
@@ -86,9 +71,29 @@ const sortOptions = [
   {
     value: "priceHigh",
     label: "Price: High to Low",
-    description: "Luxury & premium first",
+    description: "Highest rates first",
+  },
+  {
+    value: "ratingHigh",
+    label: "Rating: High to Low",
+    description: "Highest rated first",
   },
 ];
+
+function parseSortableRating(ratingRow) {
+  const rawRating =
+    ratingRow?.rating != null && ratingRow.rating !== ""
+      ? Number(ratingRow.rating)
+      : NaN;
+  const rating = Number.isFinite(rawRating) && rawRating > 0 ? rawRating : -1;
+  const rawCount =
+    ratingRow?.review_count != null && ratingRow.review_count !== ""
+      ? Number(ratingRow.review_count)
+      : NaN;
+  const reviewCount =
+    Number.isFinite(rawCount) && rawCount > 0 ? rawCount : 0;
+  return { rating, reviewCount };
+}
 
 function Availability() {
   const [searchParams] = useSearchParams();
@@ -227,6 +232,8 @@ function Availability() {
   const [loadingAvailability, setLoadingAvailability] = useState(false);
   const [loadingPricing, setLoadingPricing] = useState(false);
   const [error, setError] = useState("");
+  const [seoMap, setSeoMap] = useState(null);
+  const [googleRatingsMap, setGoogleRatingsMap] = useState(new Map());
 
   const [mobileFiltersOpen, setMobileFiltersOpen] = useState(false);
   const [expandedDescriptions, setExpandedDescriptions] = useState({});
@@ -248,9 +255,15 @@ function Availability() {
         setLoading(true);
         setError("");
 
-        const data = await getHotels();
+        const [data, sMap, ratingsMap] = await Promise.all([
+          getHotels(),
+          getHotelSeoMap().catch(() => null),
+          getHotelsGoogleRatingsMap().catch(() => new Map()),
+        ]);
 
         setHotels(data);
+        if (sMap) setSeoMap(sMap);
+        if (ratingsMap) setGoogleRatingsMap(ratingsMap);
       } catch (err) {
         console.error("HOTEL LOAD ERROR:", err);
         setError("Unable to load hotels.");
@@ -724,6 +737,15 @@ function Availability() {
           return priceB - priceA;
         }
 
+        if (sortBy === "ratingHigh") {
+          const ratingA = parseSortableRating(googleRatingsMap?.get(a.id));
+          const ratingB = parseSortableRating(googleRatingsMap?.get(b.id));
+          if (ratingB.rating !== ratingA.rating) {
+            return ratingB.rating - ratingA.rating;
+          }
+          return ratingB.reviewCount - ratingA.reviewCount;
+        }
+
         // Recommended preserves database order
         return 0;
       });
@@ -738,6 +760,7 @@ function Availability() {
     categoriesByHotel,
     availability,
     pricingByCategory,
+    googleRatingsMap,
     checkIn,
     checkOut,
     searchParams,
@@ -950,7 +973,7 @@ function Availability() {
 
                 {/* RIGHT CONTROLS: SORT PILL DROPDOWN + INDEPENDENT VIEW TOGGLES */}
                 <div className="flex items-center gap-3 shrink-0 ml-auto">
-                  {/* DESKTOP LUXURY SORT DROPDOWN PILL */}
+                  {/* DESKTOP SORT DROPDOWN PILL */}
                   <div ref={sortRef} className="relative hidden lg:block">
                     <button
                       type="button"
@@ -1102,7 +1125,7 @@ function Availability() {
                       : categoriesWithInventory;
 
                   const hotelImage = hotelImages[hotel.id];
-                  const starlightRating = getStarlightRating(hotel.id);
+                  const googleRating = googleRatingsMap?.get(hotel.id);
 
                   return (
                     <article
@@ -1125,7 +1148,10 @@ function Availability() {
                             <img
                               src={hotelImage}
                               alt={hotel.hotel_name}
+                              width={400}
+                              height={260}
                               className="h-full w-full object-cover rounded-2xl group-hover:scale-104 transition-transform duration-500 ease-out"
+                              loading="lazy"
                               decoding="async"
                             />
                           ) : (
@@ -1158,14 +1184,65 @@ function Availability() {
                                 <span className="truncate">{hotel.city}{hotel.address ? `, ${hotel.address}` : ""}</span>
                               </div>
 
-                              {/* Right: Gold Star + Rating + Review count */}
-                              <div className="inline-flex items-center gap-1.5 shrink-0">
-                                <Star size={15} className="fill-[#E5A93C] text-[#E5A93C]" />
-                                <span className="text-sm font-bold text-[#0B1527]">{starlightRating.score}</span>
-                                <span className="text-xs text-neutral-500 font-normal">
-                                  ({starlightRating.reviews} reviews)
-                                </span>
-                              </div>
+                              {/* Right: Gold Star + Google Rating + Review count */}
+                              {(() => {
+                                const parsedRating =
+                                  googleRating?.rating != null &&
+                                  googleRating.rating !== ""
+                                    ? Number(googleRating.rating)
+                                    : null;
+                                if (
+                                  parsedRating === null ||
+                                  !Number.isFinite(parsedRating) ||
+                                  parsedRating <= 0
+                                ) {
+                                  return null;
+                                }
+                                const parsedCount =
+                                  googleRating?.review_count != null &&
+                                  googleRating.review_count !== ""
+                                    ? Number(googleRating.review_count)
+                                    : null;
+                                const hasCount =
+                                  parsedCount !== null &&
+                                  Number.isFinite(parsedCount) &&
+                                  parsedCount > 0;
+                                const ratingUrl =
+                                  (typeof googleRating?.google_maps_url ===
+                                    "string" &&
+                                  googleRating.google_maps_url.trim()
+                                    ? googleRating.google_maps_url.trim()
+                                    : null) ||
+                                  (hotel.google_maps_place_id
+                                    ? `https://www.google.com/maps/place/?q=place_id:${encodeURIComponent(
+                                        hotel.google_maps_place_id
+                                      )}`
+                                    : null);
+                                const content = (
+                                  <>
+                                    <Star size={14} className="fill-[#E5A93C] text-[#E5A93C] shrink-0" />
+                                    <span>
+                                      Rated {parsedRating} on Google
+                                      {hasCount ? ` · ${parsedCount} reviews` : ""}
+                                    </span>
+                                  </>
+                                );
+                                return ratingUrl ? (
+                                  <a
+                                    href={ratingUrl}
+                                    target="_blank"
+                                    rel="noopener noreferrer"
+                                    onClick={(e) => e.stopPropagation()}
+                                    className="inline-flex items-center gap-1.5 shrink-0 text-xs font-semibold text-[#0B1527] hover:text-[#B88428] transition-colors"
+                                  >
+                                    {content}
+                                  </a>
+                                ) : (
+                                  <span className="inline-flex items-center gap-1.5 shrink-0 text-xs font-semibold text-[#0B1527]">
+                                    {content}
+                                  </span>
+                                );
+                              })()}
                             </div>
 
                             {/* Real Hotel Name (Serif Heading) */}
@@ -1318,15 +1395,19 @@ function Availability() {
 
                               {/* Real Link to Hotel Details Page (Navy Rounded-Full Pill with Gold Text & Arrow) */}
                               <Link
-                                to={`/hotel/${hotel.id}?checkIn=${encodeURIComponent(
-                                  checkIn
-                                )}&checkOut=${encodeURIComponent(
-                                  checkOut
-                                )}&guests=${encodeURIComponent(guests)}${
-                                  searchParams.get("rooms")
-                                    ? `&rooms=${encodeURIComponent(searchParams.get("rooms"))}`
-                                    : ""
-                                }`}
+                                to={getHotelPath(
+                                  hotel,
+                                  seoMap,
+                                  `checkIn=${encodeURIComponent(
+                                    checkIn
+                                  )}&checkOut=${encodeURIComponent(
+                                    checkOut
+                                  )}&guests=${encodeURIComponent(guests)}${
+                                    searchParams.get("rooms")
+                                      ? `&rooms=${encodeURIComponent(searchParams.get("rooms"))}`
+                                      : ""
+                                  }`
+                                )}
                                 className="rounded-full bg-[#0B1527] hover:bg-[#162744] text-[#F3CF7A] px-6 py-2.5 text-xs sm:text-sm font-semibold shadow-md hover:shadow-lg transition-all flex items-center justify-center gap-2 whitespace-nowrap active:scale-98 cursor-pointer mt-1"
                               >
                                 <span>View Hotel</span>

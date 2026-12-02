@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { Link, useParams, useSearchParams, useNavigate } from "react-router-dom";
+import { Link, useParams, useSearchParams, useNavigate, useLocation } from "react-router-dom";
 
 import {
   ArrowLeft,
@@ -54,35 +54,18 @@ import {
   getCategoryOccupancyLimits,
   canCategoryAccommodate,
   getHotelAmenities,
+  getHotelGoogleRating,
+  getHotelReviews,
+  getHotelSeo,
 } from "../services/hotelService";
 
 import Footer from "../components/Footer";
+import GoogleReviewsSection from "../components/GoogleReviewsSection";
+import HotelLocationSection from "../components/HotelLocationSection";
+import hotelLocationsData from "../data/hotelLocations.json";
+import hotelLocationOverrides from "../data/hotelLocationOverrides.json";
 import { setSeo, clearPageJsonLd } from "../lib/seo";
-
-// Deterministic proprietary Starlight Guest Rating (4.5 to 5.0)
-function getStarlightRating(id) {
-  if (!id) return { score: "4.8", label: "Superb", reviews: 142 };
-
-  let hash = 0;
-  const str = String(id);
-  for (let i = 0; i < str.length; i++) {
-    hash = (hash << 5) - hash + str.charCodeAt(i);
-    hash |= 0;
-  }
-  const absHash = Math.abs(hash);
-  const scorePresets = [4.7, 4.8, 4.9, 4.6, 4.8, 5.0, 4.7, 4.9, 4.8, 4.6];
-  const score = scorePresets[absHash % scorePresets.length].toFixed(1);
-  const reviews = 68 + (absHash % 160);
-  const label =
-    Number(score) >= 4.9
-      ? "Exceptional"
-      : Number(score) >= 4.7
-      ? "Superb"
-      : "Excellent";
-
-  return { score, label, reviews };
-}
-
+import { supabase } from "../lib/supabase";
 
 // =========================================================
 // DATE HELPERS
@@ -171,10 +154,38 @@ function getAmenityIcon(iconKey) {
   return amenityIcons[iconKey] || Check;
 }
 
-function HotelDetails() {
-  const { hotelId } = useParams();
+function HotelDetails({ initialHotel = null, hotelIdProp = null, seoDataProp = null } = {}) {
+  const { hotelId: routeHotelId, city: routeCity, slug: routeSlug } = useParams();
   const [searchParams, setSearchParams] = useSearchParams();
   const navigate = useNavigate();
+  const location = useLocation();
+
+  // Extract city and slug from route params or pathname
+  const pathMatch = location.pathname.match(/\/hotels\/([^/]+)\/([^/?#]+)/);
+  const pathCity = routeCity || pathMatch?.[1] || null;
+  const pathSlug = routeSlug || pathMatch?.[2] || null;
+
+  const [activeHotelId, setActiveHotelId] = useState(
+    hotelIdProp || routeHotelId || initialHotel?.id || null
+  );
+  const [seoData, setSeoData] = useState(seoDataProp);
+
+  const hotelId = activeHotelId;
+
+  useEffect(() => {
+    if (hotelIdProp) {
+      setActiveHotelId(hotelIdProp);
+    } else if (routeHotelId) {
+      setActiveHotelId(routeHotelId);
+    }
+  }, [hotelIdProp, routeHotelId]);
+
+  useEffect(() => {
+    if (seoDataProp) {
+      setSeoData(seoDataProp);
+    }
+  }, [seoDataProp]);
+
   useEffect(() => {
     window.scrollTo({
       top: 0,
@@ -202,7 +213,7 @@ function HotelDetails() {
     if (!checkIn || !checkOut) return 1;
     const diff = Math.round(
       (new Date(checkOut).getTime() - new Date(checkIn).getTime()) /
-        (1000 * 60 * 60 * 24)
+      (1000 * 60 * 60 * 24)
     );
     return Math.max(1, diff || 1);
   }, [checkIn, checkOut]);
@@ -212,7 +223,7 @@ function HotelDetails() {
   // STATE
   // -------------------------------------------------------
 
-  const [hotel, setHotel] = useState(null);
+  const [hotel, setHotel] = useState(initialHotel);
   const [media, setMedia] = useState([]);
   const [roomCategories, setRoomCategories] = useState([]);
   const [roomMedia, setRoomMedia] = useState({});
@@ -220,11 +231,13 @@ function HotelDetails() {
   const [availability, setAvailability] = useState([]);
   const [pricing, setPricing] = useState([]);
   const [amenityRows, setAmenityRows] = useState([]);
+  const [googleRating, setGoogleRating] = useState(null);
+  const [googleReviews, setGoogleReviews] = useState([]);
 
   const [selectedImage, setSelectedImage] = useState(0);
   const [showAllRooms, setShowAllRooms] = useState(false);
 
-  const [loading, setLoading] = useState(true);
+  const [loading, setLoading] = useState(!initialHotel);
   const [roomsLoading, setRoomsLoading] = useState(true);
 
   const totalGuests = Number(guests) || 1;
@@ -415,8 +428,54 @@ function HotelDetails() {
     let cancelled = false;
 
     async function loadHotel() {
-      if (!hotelId) {
+      let targetId = hotelIdProp || routeHotelId || activeHotelId;
+      let currentSeo = seoDataProp || seoData;
+
+      // If targetId is missing, but city and slug are present in route or URL, resolve via hotel_seo
+      if (!targetId && pathCity && pathSlug) {
+        try {
+          setLoading(true);
+          setError("");
+
+          const { data: seoRow, error: sErr } = await supabase
+            .from("hotel_seo")
+            .select("hotel_id, city_slug, slug, seo_title, seo_description, area, created_at")
+            .eq("city_slug", pathCity.toLowerCase())
+            .eq("slug", pathSlug.toLowerCase())
+            .maybeSingle();
+
+          if (sErr || !seoRow?.hotel_id) {
+            if (!cancelled) {
+              setError("Hotel not found.");
+              setLoading(false);
+            }
+            return;
+          }
+
+          targetId = seoRow.hotel_id;
+          currentSeo = seoRow;
+          if (!cancelled) {
+            setSeoData(seoRow);
+            setActiveHotelId(seoRow.hotel_id);
+          }
+        } catch (err) {
+          console.error("Error looking up hotel by slug:", err);
+          if (!cancelled) {
+            setError("Unable to load this hotel.");
+            setLoading(false);
+          }
+          return;
+        }
+      }
+
+      if (!targetId) {
         setError("Hotel ID is missing.");
+        setLoading(false);
+        return;
+      }
+
+      if (initialHotel && initialHotel.id === targetId) {
+        setHotel(initialHotel);
         setLoading(false);
         return;
       }
@@ -425,14 +484,27 @@ function HotelDetails() {
         setLoading(true);
         setError("");
 
-        const data = await getHotelById(hotelId);
+        const data = await getHotelById(targetId);
 
         if (!data) {
           throw new Error("Hotel not found.");
         }
 
+        // If mounted directly on legacy /hotel/:id without seoDataProp or slug route, check if SEO slug exists
+        if (!currentSeo && !pathCity && !pathSlug && data) {
+          const seoRow = await getHotelSeo(data.id);
+          if (seoRow?.city_slug && seoRow?.slug) {
+            const slugPath = `/hotels/${seoRow.city_slug}/${seoRow.slug}`;
+            navigate(slugPath + location.search, { replace: true });
+            return;
+          }
+        }
+
         if (!cancelled) {
           setHotel(data);
+          if (targetId && !activeHotelId) {
+            setActiveHotelId(targetId);
+          }
         }
 
       } catch (err) {
@@ -454,7 +526,7 @@ function HotelDetails() {
     return () => {
       cancelled = true;
     };
-  }, [hotelId]);
+  }, [hotelIdProp, routeHotelId, activeHotelId, initialHotel, pathCity, pathSlug, seoDataProp]);
 
 
   // =======================================================
@@ -485,6 +557,43 @@ function HotelDetails() {
     }
 
     loadMedia();
+
+    return () => {
+      cancelled = true;
+    };
+  }, [hotelId]);
+
+
+  // =======================================================
+  // LOAD GOOGLE RATINGS & REVIEWS
+  // =======================================================
+
+  useEffect(() => {
+    let cancelled = false;
+
+    async function loadRatingsAndReviews() {
+      if (!hotelId) return;
+
+      try {
+        const [ratingData, reviewsData] = await Promise.all([
+          getHotelGoogleRating(hotelId),
+          getHotelReviews(hotelId),
+        ]);
+
+        if (!cancelled) {
+          setGoogleRating(ratingData);
+          setGoogleReviews(reviewsData || []);
+        }
+      } catch (err) {
+        console.error("GOOGLE RATINGS/REVIEWS ERROR:", err);
+        if (!cancelled) {
+          setGoogleRating(null);
+          setGoogleReviews([]);
+        }
+      }
+    }
+
+    loadRatingsAndReviews();
 
     return () => {
       cancelled = true;
@@ -720,82 +829,22 @@ function HotelDetails() {
     );
   }, [media, images]);
 
-  // =======================================================
-  // HOTEL SEO & STRUCTURED DATA
-  // =======================================================
-
-  useEffect(() => {
-    if (loading) return;
-
-    if (!hotel || error) {
-      setSeo({
-        title: "Hotel Not Found | Starlight Hotels",
-        description:
-          "The requested destination or hotel could not be located. Explore luxury boutique hotels and hillside resorts across Chennai, Pondicherry, and Kodaikanal.",
-        noindex: true,
-        canonicalPath: null,
-        jsonLd: null,
-      });
-      return;
+  const minRoomPrice = useMemo(() => {
+    if (!Array.isArray(roomCategories) || roomCategories.length === 0) {
+      return null;
     }
-
-    const firstPhoto =
-      priorityImage ||
-      images[0]?.cloudinary_url ||
-      "https://starlighthotels.in/og-image.jpg";
-
-    const fallbackDesc = `Experience ${hotel.hotel_name} in ${hotel.city}. Book directly with Starlight Hotels for comfortable, premium accommodations in South India.`;
-    const fullDesc = (hotel.description || "").trim() || fallbackDesc;
-
-    // Trim to at most 155 characters at a word boundary, adding "…" only if actually shortened
-    let metaDesc = fullDesc;
-    if (fullDesc.length > 155) {
-      const truncated = fullDesc.slice(0, 154);
-      const lastSpace = truncated.lastIndexOf(" ");
-      const base = lastSpace > 0 ? truncated.slice(0, lastSpace) : truncated;
-      metaDesc = base.trimEnd().replace(/[.,;:!?\s]+$/, "") + "…";
+    let min = null;
+    for (const category of roomCategories) {
+      const result = pricing.find((item) => item.categoryId === category.id);
+      const liveNightly = Number(result?.data?.average_nightly_rate || 0);
+      const fallbackNightly = Number(category.default_price || 0);
+      const price = liveNightly > 0 ? liveNightly : fallbackNightly;
+      if (price > 0 && (min === null || price < min)) {
+        min = price;
+      }
     }
-
-    // Use "{hotel name} | Starlight Hotels" only if name does not already contain "Starlight Hotels"
-    const hotelTitle = hotel.hotel_name.includes("Starlight Hotels")
-      ? hotel.hotel_name
-      : `${hotel.hotel_name} | Starlight Hotels`;
-
-    const hotelJsonLd = {
-      "@context": "https://schema.org",
-      "@type": "Hotel",
-      name: hotel.hotel_name,
-      description: fullDesc,
-      url: `https://starlighthotels.in/hotel/${hotel.id || hotelId}`,
-      image: firstPhoto,
-      telephone: "+91-8270660904",
-      ...(hotel.address || hotel.city
-        ? {
-            address: {
-              "@type": "PostalAddress",
-              ...(hotel.address ? { streetAddress: hotel.address } : {}),
-              ...(hotel.city ? { addressLocality: hotel.city } : {}),
-              addressCountry: "IN",
-            },
-          }
-        : {}),
-    };
-
-    setSeo({
-      title: hotelTitle,
-      description: metaDesc,
-      canonicalPath: `/hotel/${hotel.id || hotelId}`,
-      image: firstPhoto,
-      type: "website",
-      jsonLd: hotelJsonLd,
-    });
-  }, [hotel, priorityImage, images, loading, error, hotelId]);
-
-  useEffect(() => {
-    return () => {
-      clearPageJsonLd();
-    };
-  }, []);
+    return min;
+  }, [roomCategories, pricing]);
 
   const touchStartX = useRef(0);
   const touchStartY = useRef(0);
@@ -1248,6 +1297,220 @@ function HotelDetails() {
 
 
   // =======================================================
+  // HOTEL SEO & STRUCTURED DATA
+  // =======================================================
+
+  useEffect(() => {
+    if (loading) return;
+
+    if (!hotel || error) {
+      setSeo({
+        title: "Hotel Not Found | Starlight Hotels",
+        description:
+          "The requested destination or hotel could not be located. Explore hotels and resorts across Chennai, Pondicherry, and Kodaikanal.",
+        noindex: true,
+        canonicalPath: null,
+        jsonLd: null,
+      });
+      return;
+    }
+
+    const firstPhoto =
+      priorityImage ||
+      images[0]?.cloudinary_url ||
+      "https://starlighthotels.in/og-image.jpg";
+
+    const currentSeo = seoDataProp || seoData;
+    const isSlugRoute = Boolean(currentSeo?.city_slug && currentSeo?.slug);
+
+    // 1. Title & Description
+    let hotelTitle;
+    let metaDesc;
+
+    if (isSlugRoute && currentSeo.seo_title) {
+      hotelTitle = currentSeo.seo_title;
+    } else {
+      hotelTitle = hotel.hotel_name.includes("Starlight Hotels")
+        ? hotel.hotel_name
+        : `${hotel.hotel_name} | Starlight Hotels`;
+    }
+
+    if (isSlugRoute && currentSeo.seo_description) {
+      metaDesc = currentSeo.seo_description;
+    } else {
+      const isPondy =
+        (hotel.city || "").toLowerCase().includes("pondicherry") ||
+        (hotel.city || "").toLowerCase().includes("puducherry");
+
+      const fallbackDesc = isPondy
+        ? `Experience ${hotel.hotel_name} in Pondicherry (Puducherry). Book direct with Starlight Hotels for comfortable stays in Pondy.`
+        : `Experience ${hotel.hotel_name} in ${hotel.city}. Book direct with Starlight Hotels for comfortable accommodations in South India.`;
+      const fullDesc = (hotel.description || "").trim() || fallbackDesc;
+
+      // Trim to at most 155 characters at a word boundary, adding "…" only if actually shortened
+      metaDesc = fullDesc;
+      if (fullDesc.length > 155) {
+        const truncated = fullDesc.slice(0, 154);
+        const lastSpace = truncated.lastIndexOf(" ");
+        const base = lastSpace > 0 ? truncated.slice(0, lastSpace) : truncated;
+        metaDesc = base.trimEnd().replace(/[.,;:!?\s]+$/, "") + "…";
+      }
+    }
+
+    // 2. Canonical Path & Hotel URL (never set canonical to /hotel/<id> on a slug page)
+    const canonicalPath = isSlugRoute
+      ? `/hotels/${currentSeo.city_slug}/${currentSeo.slug}`
+      : `/hotel/${hotel.id || hotelId}`;
+
+    const hotelUrl = `https://starlighthotels.in${canonicalPath}`;
+
+    // 3. City Hub & BreadcrumbList
+    const cityLower = (currentSeo?.city_slug || hotel.city || "").toLowerCase();
+    let cityHubPath = "/hotels-in-pondicherry";
+    let cityDisplayName = "Pondicherry";
+    if (cityLower.includes("chennai")) {
+      cityHubPath = "/hotels-in-chennai";
+      cityDisplayName = "Chennai";
+    } else if (cityLower.includes("kodai")) {
+      cityHubPath = "/hotels-in-kodaikanal";
+      cityDisplayName = "Kodaikanal";
+    }
+
+    const locInfo = hotelLocationOverrides?.[hotel.id] || hotelLocationsData?.[hotel.id];
+    const hotelLat = locInfo?.lat ?? (locationData?.hasValidCoords ? locationData.lat : null);
+    const hotelLng = locInfo?.lng ?? (locationData?.hasValidCoords ? locationData.lng : null);
+    const landmarks = locInfo?.landmarks || [];
+    const googleMapsUrl =
+      typeof googleRating?.google_maps_url === "string" &&
+        googleRating.google_maps_url.trim()
+        ? googleRating.google_maps_url.trim()
+        : null;
+
+    const hotelJsonLd = {
+      "@type": "Hotel",
+      name: hotel.hotel_name,
+      description: metaDesc,
+      url: hotelUrl,
+      image: firstPhoto,
+      telephone: "+91-8270660904",
+      checkinTime: "12:00",
+      checkoutTime: "11:00",
+      ...(minRoomPrice !== null && minRoomPrice > 0
+        ? { priceRange: `₹${Math.round(minRoomPrice).toLocaleString("en-IN")}+` }
+        : {}),
+      ...(uniqueAmenities.length > 0
+        ? {
+          amenityFeature: uniqueAmenities.map((amenity) => ({
+            "@type": "LocationFeatureSpecification",
+            name: amenity.name,
+            value: true,
+          })),
+        }
+        : {}),
+      ...(googleMapsUrl ? { sameAs: [googleMapsUrl] } : {}),
+      ...(hotel.address || hotel.city
+        ? {
+          address: {
+            "@type": "PostalAddress",
+            ...(hotel.address ? { streetAddress: hotel.address } : {}),
+            ...(hotel.city ? { addressLocality: hotel.city } : {}),
+            addressCountry: "IN",
+          },
+        }
+        : {}),
+      ...(hotelLat != null && hotelLng != null
+        ? {
+          geo: {
+            "@type": "GeoCoordinates",
+            latitude: hotelLat,
+            longitude: hotelLng,
+          },
+          hasMap:
+            locationData?.mapsUrl && locationData.mapsUrl !== "#"
+              ? locationData.mapsUrl
+              : `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(
+                hotel.hotel_name
+              )}`,
+        }
+        : {}),
+    };
+
+    const breadcrumbJsonLd = {
+      "@type": "BreadcrumbList",
+      itemListElement: [
+        {
+          "@type": "ListItem",
+          position: 1,
+          name: "Home",
+          item: "https://starlighthotels.in/",
+        },
+        {
+          "@type": "ListItem",
+          position: 2,
+          name: `Hotels in ${cityDisplayName}`,
+          item: `https://starlighthotels.in${cityHubPath}`,
+        },
+        {
+          "@type": "ListItem",
+          position: 3,
+          name: hotel.hotel_name,
+          item: hotelUrl,
+        },
+      ],
+    };
+
+    const nearbyAttractionsJsonLd =
+      landmarks.length > 0
+        ? {
+          "@type": "ItemList",
+          name: `Nearby Attractions around ${hotel.hotel_name}`,
+          itemListElement: landmarks.slice(0, 8).map((lm, idx) => ({
+            "@type": "ListItem",
+            position: idx + 1,
+            item: {
+              "@type": "TouristAttraction",
+              name: lm.name,
+              description: `${lm.km ? lm.km + " km" : ""} from ${hotel.hotel_name}`.trim(),
+              ...(lm.lat && lm.lng
+                ? {
+                  geo: {
+                    "@type": "GeoCoordinates",
+                    latitude: lm.lat,
+                    longitude: lm.lng,
+                  },
+                }
+                : {}),
+            },
+          })),
+        }
+        : null;
+
+    const pageJsonLd = {
+      "@context": "https://schema.org",
+      "@graph": [
+        hotelJsonLd,
+        breadcrumbJsonLd,
+        ...(nearbyAttractionsJsonLd ? [nearbyAttractionsJsonLd] : []),
+      ],
+    };
+
+    setSeo({
+      title: hotelTitle,
+      description: metaDesc,
+      canonicalPath: canonicalPath,
+      image: firstPhoto,
+      type: "website",
+      jsonLd: pageJsonLd,
+    });
+  }, [hotel, priorityImage, images, loading, error, hotelId, seoDataProp, seoData, minRoomPrice, uniqueAmenities, locationData, googleRating]);
+
+  useEffect(() => {
+    return () => {
+      clearPageJsonLd();
+    };
+  }, []);
+
+  // =======================================================
   // LOADING SKELETON
   // =======================================================
   if (loading) {
@@ -1330,10 +1593,8 @@ function HotelDetails() {
     );
   }
 
-  const hotelRating = getStarlightRating(hotel.id);
-
   // =======================================================
-  // LUXURY HOTEL DETAILS PAGE
+  // HOTEL DETAILS PAGE
   // =======================================================
   return (
     <div className="min-h-screen bg-[#FCFCFD] text-neutral-900 flex flex-col justify-between">
@@ -1397,45 +1658,66 @@ function HotelDetails() {
                 </p>
               </div>
 
-              {/* Desktop Rating Card */}
-              <div className="hidden lg:flex items-center gap-3.5 rounded-2xl border border-[#EAE6DF] bg-white p-3 px-4 shadow-[0_2px_12px_rgba(0,0,0,0.03)] shrink-0">
-                <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-[#0E131F] text-[#F59E0B] font-bold text-base shadow-xs">
-                  <span>{hotelRating.score}</span>
-                  <span className="text-xs ml-0.5">★</span>
-                </div>
-                <div>
-                  <div className="flex items-center gap-2">
-                    <span className="text-sm font-bold text-neutral-900">
-                      {hotelRating.label}
-                    </span>
-                    <span className="inline-flex items-center rounded-full bg-[#E8F8F0] px-2 py-0.5 text-[10px] font-semibold text-[#16874E]">
-                      Top 5%
-                    </span>
-                  </div>
-                  <p className="text-xs text-neutral-500 mt-0.5">
-                    {hotelRating.reviews} verified guest reviews
-                  </p>
-                </div>
-              </div>
+              {/* Google Rating Card */}
+              {(() => {
+                const parsedHeroRating =
+                  googleRating?.rating != null && googleRating.rating !== ""
+                    ? Number(googleRating.rating)
+                    : null;
+                if (
+                  parsedHeroRating === null ||
+                  !Number.isFinite(parsedHeroRating) ||
+                  parsedHeroRating <= 0
+                ) {
+                  return null;
+                }
+                const parsedHeroCount =
+                  googleRating?.review_count != null &&
+                    googleRating.review_count !== ""
+                    ? Number(googleRating.review_count)
+                    : null;
+                const hasHeroCount =
+                  parsedHeroCount !== null &&
+                  Number.isFinite(parsedHeroCount) &&
+                  parsedHeroCount > 0;
+                const heroRatingUrl =
+                  (typeof googleRating?.google_maps_url === "string" &&
+                    googleRating.google_maps_url.trim()
+                    ? googleRating.google_maps_url.trim()
+                    : null) ||
+                  (hotel.google_maps_place_id
+                    ? `https://www.google.com/maps/place/?q=place_id:${encodeURIComponent(
+                      hotel.google_maps_place_id
+                    )}`
+                    : null);
+                const cardBody = (
+                  <>
+                    <div className="flex h-9 w-9 sm:h-10 sm:w-10 shrink-0 items-center justify-center rounded-xl bg-[#0E131F] text-[#F59E0B] font-bold text-xs sm:text-sm shadow-xs">
+                      <span>{parsedHeroRating}</span>
+                      <span className="text-[10px] ml-0.5">★</span>
+                    </div>
+                    <div className="text-xs sm:text-sm font-semibold text-neutral-800 group-hover:text-[#B88428] transition-colors">
+                      Rated {parsedHeroRating} on Google
+                      {hasHeroCount ? ` · ${parsedHeroCount} reviews` : ""}
+                    </div>
+                  </>
+                );
+                const cardClass =
+                  "inline-flex items-center gap-2.5 rounded-2xl border border-[#EAE6DF] bg-white p-2.5 px-3.5 sm:p-3 sm:px-4 shadow-[0_2px_12px_rgba(0,0,0,0.03)] hover:border-[#D7A441]/60 transition-all group shrink-0 w-fit max-w-full";
 
-              {/* Mobile Rating Card */}
-              <div className="flex lg:hidden items-center gap-3 rounded-2xl border border-[#EAE6DF] bg-white p-2.5 px-3.5 shadow-[0_2px_12px_rgba(0,0,0,0.03)] w-fit max-w-full">
-                <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#0E131F] text-[#F59E0B] font-bold text-xs shadow-xs">
-                  <span>{hotelRating.score}</span>
-                  <span className="text-[10px] ml-0.5">★</span>
-                </div>
-                <div className="flex flex-wrap items-center gap-x-2.5 gap-y-0.5 min-w-0">
-                  <span className="text-xs sm:text-sm font-bold text-neutral-900">
-                    {hotelRating.label}
-                  </span>
-                  <span className="inline-flex items-center rounded-full bg-[#E8F8F0] px-2 py-0.5 text-[10px] font-semibold text-[#16874E]">
-                    Top 5%
-                  </span>
-                  <span className="text-[11px] text-neutral-500 whitespace-nowrap">
-                    {hotelRating.reviews} verified guest reviews
-                  </span>
-                </div>
-              </div>
+                return heroRatingUrl ? (
+                  <a
+                    href={heroRatingUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className={cardClass}
+                  >
+                    {cardBody}
+                  </a>
+                ) : (
+                  <div className={cardClass}>{cardBody}</div>
+                );
+              })()}
             </div>
 
           </div>
@@ -1459,7 +1741,12 @@ function HotelDetails() {
                   >
                     <img
                       src={images[0]?.cloudinary_url}
-                      alt={`${hotel.hotel_name} - Main`}
+                      alt={`${hotel.hotel_name} - photo 1`}
+                      width={1200}
+                      height={480}
+                      loading="eager"
+                      fetchPriority="high"
+                      decoding="async"
                       className="w-full h-full object-cover object-center"
                     />
                     <div className="booking-gallery-scrim" />
@@ -1478,7 +1765,12 @@ function HotelDetails() {
                       >
                         <img
                           src={img.cloudinary_url}
-                          alt={`${hotel.hotel_name} - Photo ${i + 1}`}
+                          alt={`${hotel.hotel_name} - photo ${i + 1}`}
+                          width={600}
+                          height={460}
+                          loading={i === 0 ? "eager" : "lazy"}
+                          fetchPriority={i === 0 ? "high" : undefined}
+                          decoding="async"
                           className="w-full h-full object-cover object-center group-hover:scale-[1.025] transition-transform duration-500 ease-out"
                         />
                         <div className="booking-gallery-scrim" />
@@ -1500,7 +1792,12 @@ function HotelDetails() {
                       >
                         <img
                           src={images[0]?.cloudinary_url}
-                          alt={`${hotel.hotel_name} - Main`}
+                          alt={`${hotel.hotel_name} - photo 1`}
+                          width={800}
+                          height={480}
+                          loading="eager"
+                          fetchPriority="high"
+                          decoding="async"
                           className="group-hover:scale-[1.025] transition-transform duration-500 ease-out"
                         />
                         <div className="booking-gallery-scrim" />
@@ -1517,7 +1814,11 @@ function HotelDetails() {
                           >
                             <img
                               src={img.cloudinary_url}
-                              alt={`${hotel.hotel_name} - Photo ${i + 2}`}
+                              alt={`${hotel.hotel_name} - photo ${i + 2}`}
+                              width={420}
+                              height={235}
+                              loading="lazy"
+                              decoding="async"
                               className="group-hover:scale-[1.03] transition-transform duration-500 ease-out"
                             />
                             <div className="booking-gallery-scrim" />
@@ -1548,7 +1849,11 @@ function HotelDetails() {
                             >
                               <img
                                 src={img.cloudinary_url}
-                                alt={`${hotel.hotel_name} - Photo ${actualIndex + 1}`}
+                                alt={`${hotel.hotel_name} - photo ${actualIndex + 1}`}
+                                width={240}
+                                height={145}
+                                loading="lazy"
+                                decoding="async"
                                 className="group-hover:scale-[1.04] transition-transform duration-500 ease-out"
                               />
                               <div className="booking-gallery-scrim" />
@@ -1588,9 +1893,13 @@ function HotelDetails() {
                     <img
                       key={currentImage}
                       src={currentImage}
-                      alt={`${hotel.hotel_name} - Photo ${selectedImage + 1} of ${images.length}`}
+                      alt={`${hotel.hotel_name} - photo ${selectedImage + 1}`}
+                      width={800}
+                      height={600}
                       className="block w-full h-full object-contain object-center rounded-2xl transition-opacity duration-200"
                       loading="eager"
+                      fetchPriority={selectedImage === 0 ? "high" : "auto"}
+                      decoding="async"
                     />
                   </div>
 
@@ -1643,17 +1952,19 @@ function HotelDetails() {
                           ref={(el) => (thumbnailRefs.current[index] = el)}
                           type="button"
                           onClick={() => setSelectedImage(index)}
-                          className={`relative h-14 w-20 shrink-0 overflow-hidden rounded-xl border-2 transition-all cursor-pointer ${
-                            isActive
-                              ? "border-[#D7A441] ring-2 ring-[#D7A441]/40 scale-[1.02]"
-                              : "border-transparent opacity-65 hover:opacity-100"
-                          }`}
+                          className={`relative h-14 w-20 shrink-0 overflow-hidden rounded-xl border-2 transition-all cursor-pointer ${isActive
+                            ? "border-[#D7A441] ring-2 ring-[#D7A441]/40 scale-[1.02]"
+                            : "border-transparent opacity-65 hover:opacity-100"
+                            }`}
                         >
                           <img
                             src={image.cloudinary_url}
-                            alt={`Thumbnail ${index + 1}`}
+                            alt={`${hotel.hotel_name} - photo ${index + 1}`}
+                            width={80}
+                            height={56}
                             className="h-full w-full object-cover"
                             loading="lazy"
+                            decoding="async"
                           />
                         </button>
                       );
@@ -1879,7 +2190,7 @@ function HotelDetails() {
                 </button>
               )}
               <p className="text-xs text-neutral-500 hidden sm:block">
-                Best direct rates guaranteed
+                Book direct with Starlight Hotels
               </p>
             </div>
           </div>
@@ -1932,9 +2243,8 @@ function HotelDetails() {
                   >
                     {/* ROOM IMAGE (Left on desktop/tablet, top on mobile - reference Bookings.jsx) */}
                     <div
-                      className={`relative md:w-72 lg:w-80 shrink-0 bg-neutral-100 min-h-[220px] md:min-h-full overflow-hidden group ${
-                        categoryImages.length > 0 ? "cursor-pointer" : ""
-                      }`}
+                      className={`relative md:w-72 lg:w-80 shrink-0 bg-neutral-100 min-h-[220px] md:min-h-full overflow-hidden group ${categoryImages.length > 0 ? "cursor-pointer" : ""
+                        }`}
                       onClick={() => {
                         if (categoryImages.length > 0) {
                           openRoomLightbox(category.category_name, categoryImages, 0);
@@ -1946,8 +2256,11 @@ function HotelDetails() {
                           <img
                             src={categoryImages[0]}
                             alt={category.category_name}
+                            width={320}
+                            height={220}
                             className="h-full w-full object-cover min-h-[220px] transition-transform duration-500 ease-out group-hover:scale-105"
                             loading="lazy"
+                            decoding="async"
                           />
                           {/* Photo Count Badge */}
                           <div className="absolute bottom-3 right-3 flex items-center gap-1.5 rounded-full bg-black/70 backdrop-blur-xs px-2.5 py-1 text-[11px] font-semibold text-white border border-white/20 shadow-xs">
@@ -2021,11 +2334,10 @@ function HotelDetails() {
 
                             {/* Live Inventory Badge */}
                             <span
-                              className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-semibold ${
-                                isAvailable
-                                  ? "bg-emerald-50 border border-emerald-200 text-emerald-800"
-                                  : "bg-neutral-100 border border-neutral-200 text-neutral-400"
-                              }`}
+                              className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-semibold ${isAvailable
+                                ? "bg-emerald-50 border border-emerald-200 text-emerald-800"
+                                : "bg-neutral-100 border border-neutral-200 text-neutral-400"
+                                }`}
                             >
                               {isAvailable && (
                                 <span className="relative flex h-1.5 w-1.5">
@@ -2068,14 +2380,13 @@ function HotelDetails() {
                             to={
                               isAvailable
                                 ? `/bookings?hotel=${hotel.id}&category=${category.id}&checkIn=${encodeURIComponent(
-                                    checkIn
-                                  )}&checkOut=${encodeURIComponent(
-                                    checkOut
-                                  )}&guests=${encodeURIComponent(guests)}${
-                                    searchParams.get("rooms")
-                                      ? `&rooms=${encodeURIComponent(searchParams.get("rooms"))}`
-                                      : ""
-                                  }`
+                                  checkIn
+                                )}&checkOut=${encodeURIComponent(
+                                  checkOut
+                                )}&guests=${encodeURIComponent(guests)}${searchParams.get("rooms")
+                                  ? `&rooms=${encodeURIComponent(searchParams.get("rooms"))}`
+                                  : ""
+                                }`
                                 : "#"
                             }
                             onClick={(event) => {
@@ -2083,11 +2394,10 @@ function HotelDetails() {
                                 event.preventDefault();
                               }
                             }}
-                            className={`group inline-flex items-center justify-center gap-2 rounded-2xl py-3.5 px-6 text-xs sm:text-sm font-bold shadow-md transition-all cursor-pointer w-full sm:w-auto ${
-                              isAvailable
-                                ? "bg-gradient-to-r from-[#D7A441] via-[#E5B555] to-[#B88428] hover:from-[#C89532] hover:to-[#A7751E] text-neutral-950 hover:shadow-xl hover:scale-102"
-                                : "cursor-not-allowed bg-neutral-200 text-neutral-400 shadow-none"
-                            }`}
+                            className={`group inline-flex items-center justify-center gap-2 rounded-2xl py-3.5 px-6 text-xs sm:text-sm font-bold shadow-md transition-all cursor-pointer w-full sm:w-auto ${isAvailable
+                              ? "bg-gradient-to-r from-[#D7A441] via-[#E5B555] to-[#B88428] hover:from-[#C89532] hover:to-[#A7751E] text-neutral-950 hover:shadow-xl hover:scale-102"
+                              : "cursor-not-allowed bg-neutral-200 text-neutral-400 shadow-none"
+                              }`}
                           >
                             <span>{isAvailable ? "Book Room" : "Sold Out"}</span>
                             {isAvailable && (
@@ -2110,7 +2420,7 @@ function HotelDetails() {
 
 
         {/* ===================================================
-            ABOUT THE HOTEL (PREMIUM OVERVIEW)
+            ABOUT THE HOTEL (OVERVIEW)
         =================================================== */}
         <section className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8 py-6 sm:py-8">
           <div className="rounded-3xl border border-[#EDE7DC] bg-[#FFFDF9] p-5 sm:p-7 md:p-9 shadow-[0_4px_24px_rgba(180,140,75,0.04)]">
@@ -2133,9 +2443,13 @@ function HotelDetails() {
 
                   {/* Description */}
                   <p className="mt-4 text-xs sm:text-sm md:text-base leading-relaxed text-neutral-600 max-w-xl">
-                    {hotel.description ||
-                      "A distinguished destination curated under the Starlight collection, delivering exceptional hospitality, refined comfort, and serene spaces designed for travelers seeking boutique luxury."}
+                    {hotel.description || "A Starlight Hotels property."}
                   </p>
+                  {(hotel.city || "").toLowerCase().includes("pondicherry") || (hotel.city || "").toLowerCase().includes("puducherry") ? (
+                    <p className="mt-2 text-xs sm:text-sm text-neutral-500 leading-relaxed">
+                      Located in Pondicherry (Puducherry), commonly called Pondy, this property offers clean accommodations with direct booking.
+                    </p>
+                  ) : null}
                 </div>
 
                 <div>
@@ -2170,8 +2484,11 @@ function HotelDetails() {
                   <img
                     src={priorityImage}
                     alt={`Overview of ${hotel.hotel_name}`}
+                    width={600}
+                    height={400}
                     className="w-full h-full min-h-[260px] sm:min-h-[300px] lg:min-h-[340px] max-h-[400px] object-cover transition-transform duration-700 hover:scale-[1.02]"
                     loading="lazy"
+                    decoding="async"
                   />
                 ) : (
                   <div className="w-full h-full min-h-[260px] flex items-center justify-center bg-[#FAF8F5] text-neutral-400">
@@ -2285,197 +2602,68 @@ function HotelDetails() {
 
 
         {/* ===================================================
-            LOCATION & VICINITY
+            LOCATION & VICINITY (NEW 100% FREE LEAFLET + OSM ENGINE)
         =================================================== */}
-        <section className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8 py-6 sm:py-8">
-          <div className="relative overflow-hidden rounded-[2rem] border border-[#EFE8DD] bg-[#FFFDF9] p-5 sm:p-7 md:p-8 shadow-[0_4px_24px_rgba(180,140,75,0.04)]">
-            {/* Elegant Botanical Palm Illustration Watermark in Upper Right */}
-            <div className="absolute -top-6 -right-6 w-48 sm:w-64 h-48 sm:h-64 pointer-events-none opacity-20 select-none overflow-hidden">
-              <svg viewBox="0 0 200 200" fill="none" className="w-full h-full text-[#C59B27] stroke-current" strokeWidth="1.2">
-                <path d="M180 20 C140 60 80 120 20 180" strokeLinecap="round" />
-                <path d="M165 35 C150 20 135 15 120 25 C135 40 148 52 165 35" fill="currentColor" fillOpacity="0.15" />
-                <path d="M145 55 C125 35 110 32 95 45 C112 60 128 72 145 55" fill="currentColor" fillOpacity="0.15" />
-                <path d="M125 75 C102 55 88 52 75 68 C92 82 108 92 125 75" fill="currentColor" fillOpacity="0.15" />
-                <path d="M105 95 C82 75 68 75 55 90 C72 102 88 112 105 95" fill="currentColor" fillOpacity="0.15" />
-                <path d="M85 115 C65 98 52 100 40 115 C55 125 70 132 85 115" fill="currentColor" fillOpacity="0.15" />
-                <path d="M175 45 C185 62 188 78 175 90 C162 75 152 60 175 45" fill="currentColor" fillOpacity="0.15" />
-                <path d="M155 65 C168 82 170 98 158 110 C145 95 135 80 155 65" fill="currentColor" fillOpacity="0.15" />
-                <path d="M135 85 C148 102 150 118 138 130 C125 115 115 100 135 85" fill="currentColor" fillOpacity="0.15" />
-                <path d="M115 105 C128 122 130 138 118 150 C105 135 95 120 115 105" fill="currentColor" fillOpacity="0.15" />
-              </svg>
+        <HotelLocationSection hotel={hotel} locationData={locationData} />
+
+        {/* ===================================================
+            PROPERTY AMENITIES
+        =================================================== */}
+        <section className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8 py-4 sm:py-6">
+          <div className="w-full rounded-2xl border border-[#EDE7DC] bg-white p-5 sm:p-6 md:p-7 shadow-[0_2px_10px_rgba(0,0,0,0.02)]">
+            <div className="flex items-baseline justify-between gap-4">
+              <div>
+                <p className="text-[10px] sm:text-[11px] font-bold uppercase tracking-[0.16em] text-[#B88428]">
+                  Facilities
+                </p>
+                <h3 className="mt-0.5 text-base sm:text-lg md:text-xl font-bold text-[#0B1527] font-serif">
+                  Property Amenities
+                </h3>
+              </div>
+
+              {uniqueAmenities.length > 8 && (
+                <button
+                  type="button"
+                  onClick={() => setShowAllAmenities((value) => !value)}
+                  className="inline-flex items-center gap-1 text-xs font-bold text-[#B88428] hover:underline cursor-pointer"
+                >
+                  <span>{showAllAmenities ? "Show less" : `All (${uniqueAmenities.length})`}</span>
+                  <ChevronRight size={14} className={`transition-transform duration-200 ${showAllAmenities ? "-rotate-90" : ""}`} />
+                </button>
+              )}
             </div>
 
-            {/* Header: Accent Bar + LOCATION & VICINITY */}
-            <div className="relative z-10">
-              <div className="flex items-center gap-2.5">
-                <div className="h-[2px] w-6 bg-[#C59B27] rounded-full" />
-                <span className="text-[11px] sm:text-xs font-bold uppercase tracking-[0.2em] text-[#C59B27]">
-                  Location &amp; Vicinity
-                </span>
-              </div>
-
-              {/* Title */}
-              <h2 className="mt-2 text-2xl sm:text-3xl md:text-4xl font-bold tracking-tight text-[#0B1527] font-serif leading-tight">
-                Find us easily
-              </h2>
-              <p className="mt-1 text-xs sm:text-sm text-neutral-500 font-sans">
-                Discover our location and explore the beautiful surroundings.
-              </p>
-            </div>
-
-            {/* Top Grid: Two-Column Desktop (Property Details + Map) / Stacked Mobile */}
-            <div className="mt-6 grid grid-cols-1 lg:grid-cols-12 gap-5 sm:gap-6 items-stretch relative z-10">
-              {/* Left Column: Property Details Card (Desktop: Col 1-5; Mobile: 1st) */}
-              <div className="lg:col-span-5 flex flex-col justify-between rounded-2xl border border-[#EDE7DC] bg-white p-5 sm:p-6 md:p-7 shadow-[0_2px_10px_rgba(0,0,0,0.02)] h-full">
-                <div>
-                  {/* Gold Map Pin Badge & Hotel Name */}
-                  <div className="flex items-center gap-3.5">
-                    <div className="flex h-12 w-12 sm:h-13 sm:w-13 shrink-0 items-center justify-center rounded-2xl bg-[#FAF3E6] border border-[#F2E8D5] text-[#B88428] shadow-xs">
-                      <MapPin size={24} className="text-[#B88428] stroke-[2.2]" />
-                    </div>
-                    <div>
-                      <span className="text-[10px] sm:text-[11px] font-bold uppercase tracking-[0.16em] text-[#8E8E93]">
-                        Property Location
-                      </span>
-                      <h3 className="text-base sm:text-lg font-bold text-[#0B1527] font-serif leading-snug">
-                        {hotel.hotel_name}
-                      </h3>
-                    </div>
-                  </div>
-
-                  {/* Subtle Divider */}
-                  <div className="my-5 border-t border-[#EDE7DC]/80" />
-
-                  {/* Address Details */}
-                  <div>
-                    <p className="text-[10px] sm:text-[11px] font-bold uppercase tracking-[0.14em] text-[#8E8E93] mb-1.5">
-                      Address
-                    </p>
-                    <p className="text-sm sm:text-base text-[#0B1527] font-medium leading-relaxed">
-                      {locationData?.displayAddress || (
-                        <span className="italic text-neutral-400">
-                          Address information available upon reservation confirmation.
-                        </span>
-                      )}
-                    </p>
-
-                    {/* Destination Badge */}
-                    {hotel.city && (
-                      <div className="mt-3.5">
-                        <span className="inline-flex items-center gap-1.5 rounded-full bg-[#FAF3E6] border border-[#F2E8D5] px-3.5 py-1 text-xs font-semibold text-[#8B651C]">
-                          <span className="h-1.5 w-1.5 rounded-full bg-[#B88428]" />
-                          {hotel.city}
-                        </span>
-                      </div>
-                    )}
-                  </div>
-                </div>
-
-                {/* Call-To-Action Buttons (Pinned to bottom of left card) */}
-                <div className="mt-8 flex flex-col gap-2.5">
-                  <a
-                    href={locationData?.directionsUrl || "#"}
-                    target="_blank"
-                    rel="noreferrer"
-                    className="w-full inline-flex items-center justify-center gap-2 rounded-2xl bg-[#0B1527] hover:bg-black px-5 py-3.5 text-xs sm:text-sm font-bold text-white transition shadow-sm active:scale-[0.99] cursor-pointer"
-                  >
-                    <Navigation size={15} className="text-[#D7A441]" />
-                    <span>Get Directions</span>
-                    <ExternalLink size={13} className="text-white/60 ml-0.5" />
-                  </a>
-
-                  <a
-                    href={locationData?.mapsUrl || "#"}
-                    target="_blank"
-                    rel="noreferrer"
-                    className="w-full inline-flex items-center justify-center gap-2 rounded-2xl border border-[#EDE7DC] bg-[#FAF8F5] hover:bg-[#F4EFE6] px-5 py-3.5 text-xs sm:text-sm font-semibold text-[#0B1527] transition active:scale-[0.99] cursor-pointer"
-                  >
-                    <svg viewBox="0 0 24 24" className="w-4 h-4 shrink-0" fill="none">
-                      <path d="M12 2C8.13 2 5 5.13 5 9c0 5.25 7 13 7 13s7-7.75 7-13c0-3.87-3.13-7-7-7z" fill="#4285F4"/>
-                      <path d="M12 2C8.13 2 5 5.13 5 9c0 2.38 1.19 4.47 3 5.74V9c0-2.21 1.79-4 4-4s4 1.79 4 4v5.74c1.81-1.27 3-3.36 3-5.74 0-3.87-3.13-7-7-7z" fill="#EA4335"/>
-                      <path d="M9 14.74V9c0-1.66 1.34-3 3-3s3 1.34 3 3v5.74c-.9.63-1.91 1-3 1s-2.1-.37-3-1z" fill="#FBBC04"/>
-                      <path d="M12 11.5a2.5 2.5 0 100-5 2.5 2.5 0 000 5z" fill="#34A853"/>
-                    </svg>
-                    <span>View on Google Maps</span>
-                    <ExternalLink size={13} className="text-[#8E8E93] ml-0.5" />
-                  </a>
-                </div>
-              </div>
-
-              {/* Right Column: Google Map (Desktop: Col 6-12; Mobile: 2nd) */}
-              <div className="lg:col-span-7 h-[280px] sm:h-[320px] lg:h-full min-h-[300px] sm:min-h-[340px] rounded-2xl overflow-hidden border border-[#EDE7DC] bg-[#FAF8F5] relative shadow-xs">
-                {locationData?.embedMapUrl ? (
-                  <iframe
-                    src={locationData.embedMapUrl}
-                    title={`${hotel.hotel_name} Location Map`}
-                    className="w-full h-full border-0 block"
-                    loading="lazy"
-                    allowFullScreen
-                    referrerPolicy="no-referrer-when-downgrade"
-                  />
-                ) : (
-                  <div className="w-full h-full flex flex-col items-center justify-center p-6 text-center text-neutral-400">
-                    <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-neutral-100 mb-3">
-                      <MapPin size={24} className="text-neutral-400" />
-                    </div>
-                    <p className="text-sm font-medium text-neutral-600">
-                      Map preview unavailable
-                    </p>
-                    <p className="text-xs text-neutral-400 mt-1">
-                      Please use the Get Directions link to view location
-                    </p>
-                  </div>
-                )}
-              </div>
-            </div>
-
-            {/* Bottom: Full-Width Property Amenities Card (Desktop & Mobile) */}
-            <div className="mt-5 sm:mt-6 w-full rounded-2xl border border-[#EDE7DC] bg-white p-5 sm:p-6 md:p-7 shadow-[0_2px_10px_rgba(0,0,0,0.02)] relative z-10">
-              <div className="flex items-baseline justify-between gap-4">
-                <div>
-                  <p className="text-[10px] sm:text-[11px] font-bold uppercase tracking-[0.16em] text-[#B88428]">
-                    Facilities
-                  </p>
-                  <h3 className="mt-0.5 text-base sm:text-lg md:text-xl font-bold text-[#0B1527] font-serif">
-                    Property Amenities
-                  </h3>
-                </div>
-
-                {uniqueAmenities.length > 8 && (
-                  <button
-                    type="button"
-                    onClick={() => setShowAllAmenities((value) => !value)}
-                    className="inline-flex items-center gap-1 text-xs font-bold text-[#B88428] hover:underline cursor-pointer"
-                  >
-                    <span>{showAllAmenities ? "Show less" : `All (${uniqueAmenities.length})`}</span>
-                    <ChevronRight size={14} className={`transition-transform duration-200 ${showAllAmenities ? "-rotate-90" : ""}`} />
-                  </button>
-                )}
-              </div>
-
-              <div className="mt-4 sm:mt-5 flex flex-wrap gap-2 sm:gap-2.5 items-center">
-                {visibleAmenities.length > 0 ? (
-                  visibleAmenities.map((amenity) => {
-                    const Icon = getAmenityIcon(amenity.icon);
-                    return (
-                      <span
-                        key={amenity.id}
-                        className="inline-flex items-center gap-2 rounded-xl sm:rounded-2xl border border-[#EBE3D5] bg-[#FAF8F5] px-3.5 py-2 text-xs font-medium text-[#2C2C2E] shadow-2xs transition hover:border-[#D7A441]/50 hover:bg-white"
-                      >
-                        <Icon size={14} className="text-[#C59B27] shrink-0 stroke-[2]" />
-                        <span>{amenity.name}</span>
-                      </span>
-                    );
-                  })
-                ) : (
-                  <p className="text-xs text-neutral-500 italic">
-                    High-speed Wi-Fi, air conditioning, and daily housekeeping included.
-                  </p>
-                )}
-              </div>
+            <div className="mt-4 sm:mt-5 flex flex-wrap gap-2 sm:gap-2.5 items-center">
+              {visibleAmenities.length > 0 ? (
+                visibleAmenities.map((amenity) => {
+                  const Icon = getAmenityIcon(amenity.icon);
+                  return (
+                    <span
+                      key={amenity.id}
+                      className="inline-flex items-center gap-2 rounded-xl sm:rounded-2xl border border-[#EBE3D5] bg-[#FAF8F5] px-3.5 py-2 text-xs font-medium text-[#2C2C2E] shadow-2xs transition hover:border-[#D7A441]/50 hover:bg-white"
+                    >
+                      <Icon size={14} className="text-[#C59B27] shrink-0 stroke-[2]" />
+                      <span>{amenity.name}</span>
+                    </span>
+                  );
+                })
+              ) : (
+                <p className="text-xs text-neutral-500 italic">
+                  High-speed Wi-Fi, air conditioning, and daily housekeeping included.
+                </p>
+              )}
             </div>
           </div>
         </section>
+
+        {/* ===================================================
+            GUEST REVIEWS FROM GOOGLE
+        =================================================== */}
+        <GoogleReviewsSection
+          googleRating={googleRating}
+          googleReviews={googleReviews}
+          placeId={hotel?.google_maps_place_id}
+        />
 
         {/* ===================================================
             DYNAMIC "MODIFY STAY" MODAL DIALOG
@@ -2522,11 +2710,10 @@ function HotelDetails() {
                 <button
                   type="button"
                   onClick={() => setModalTab("dates")}
-                  className={`flex-1 py-2 px-3 rounded-xl text-xs font-bold transition cursor-pointer flex items-center justify-center gap-2 ${
-                    modalTab === "dates"
-                      ? "bg-white text-neutral-900 shadow-sm"
-                      : "text-neutral-600 hover:text-neutral-900"
-                  }`}
+                  className={`flex-1 py-2 px-3 rounded-xl text-xs font-bold transition cursor-pointer flex items-center justify-center gap-2 ${modalTab === "dates"
+                    ? "bg-white text-neutral-900 shadow-sm"
+                    : "text-neutral-600 hover:text-neutral-900"
+                    }`}
                 >
                   <CalendarDays size={14} className={modalTab === "dates" ? "text-[#9C7335]" : "text-neutral-400"} />
                   <span>Stay Dates</span>
@@ -2540,11 +2727,10 @@ function HotelDetails() {
                 <button
                   type="button"
                   onClick={() => setModalTab("guests")}
-                  className={`flex-1 py-2 px-3 rounded-xl text-xs font-bold transition cursor-pointer flex items-center justify-center gap-2 ${
-                    modalTab === "guests"
-                      ? "bg-white text-neutral-900 shadow-sm"
-                      : "text-neutral-600 hover:text-neutral-900"
-                  }`}
+                  className={`flex-1 py-2 px-3 rounded-xl text-xs font-bold transition cursor-pointer flex items-center justify-center gap-2 ${modalTab === "guests"
+                    ? "bg-white text-neutral-900 shadow-sm"
+                    : "text-neutral-600 hover:text-neutral-900"
+                    }`}
                 >
                   <Users size={14} className={modalTab === "guests" ? "text-[#9C7335]" : "text-neutral-400"} />
                   <span>Guests & Rooms</span>
@@ -2580,11 +2766,10 @@ function HotelDetails() {
                         type="button"
                         onClick={() => setCalendarMonthOffset((prev) => Math.max(0, prev - 1))}
                         disabled={calendarMonthOffset === 0}
-                        className={`flex h-8 w-8 items-center justify-center rounded-xl border border-neutral-200 transition ${
-                          calendarMonthOffset === 0
-                            ? "opacity-30 cursor-not-allowed bg-neutral-50"
-                            : "hover:bg-neutral-100 text-neutral-800 cursor-pointer bg-white"
-                        }`}
+                        className={`flex h-8 w-8 items-center justify-center rounded-xl border border-neutral-200 transition ${calendarMonthOffset === 0
+                          ? "opacity-30 cursor-not-allowed bg-neutral-50"
+                          : "hover:bg-neutral-100 text-neutral-800 cursor-pointer bg-white"
+                          }`}
                         aria-label="Previous month"
                       >
                         <ChevronLeft size={16} />
@@ -2783,8 +2968,12 @@ function HotelDetails() {
                 <img
                   key={images[lightboxIndex]?.cloudinary_url}
                   src={images[lightboxIndex]?.cloudinary_url}
-                  alt={`${hotel.hotel_name} - Enlarged photo ${lightboxIndex + 1}`}
-                  className="max-h-[66vh] sm:max-h-[70vh] lg:max-h-[72vh] w-auto max-w-[90vw] sm:max-w-[85vw] object-contain rounded-xl shadow-2xl transition-opacity duration-200"
+                  alt={`${hotel.hotel_name} - photo ${lightboxIndex + 1}`}
+                  width={1200}
+                  height={800}
+                  loading="lazy"
+                  decoding="async"
+                  className="max-h-[66vh] sm:max-h-[70vh] lg:max-h-[72vh] w-auto h-auto max-w-[90vw] sm:max-w-[85vw] object-contain rounded-xl shadow-2xl transition-opacity duration-200"
                 />
               </div>
 
@@ -2816,15 +3005,18 @@ function HotelDetails() {
                         key={img.id || idx}
                         type="button"
                         onClick={() => setLightboxIndex(idx)}
-                        className={`relative h-12 w-16 sm:h-14 sm:w-22 md:h-16 md:w-24 shrink-0 overflow-hidden rounded-lg border-2 transition-all cursor-pointer ${
-                          isActive
-                            ? "border-[#D7A441] scale-105 opacity-100 shadow-md ring-2 ring-[#D7A441]/50"
-                            : "border-transparent opacity-50 hover:opacity-90"
-                        }`}
+                        className={`relative h-12 w-16 sm:h-14 sm:w-22 md:h-16 md:w-24 shrink-0 overflow-hidden rounded-lg border-2 transition-all cursor-pointer ${isActive
+                          ? "border-[#D7A441] scale-105 opacity-100 shadow-md ring-2 ring-[#D7A441]/50"
+                          : "border-transparent opacity-50 hover:opacity-90"
+                          }`}
                       >
                         <img
                           src={img.cloudinary_url}
-                          alt={`Thumbnail ${idx + 1}`}
+                          alt={`${hotel.hotel_name} - photo ${idx + 1}`}
+                          width={96}
+                          height={64}
+                          loading="lazy"
+                          decoding="async"
                           className="h-full w-full object-cover"
                         />
                       </button>
@@ -2895,7 +3087,11 @@ function HotelDetails() {
                   key={roomLightbox.images[roomLightbox.currentIndex]}
                   src={roomLightbox.images[roomLightbox.currentIndex]}
                   alt={`${roomLightbox.categoryName} - photo ${roomLightbox.currentIndex + 1}`}
-                  className="max-h-[66vh] sm:max-h-[70vh] lg:max-h-[72vh] w-auto max-w-[90vw] sm:max-w-[85vw] object-contain rounded-xl shadow-2xl transition-opacity duration-200"
+                  width={1200}
+                  height={800}
+                  loading="lazy"
+                  decoding="async"
+                  className="max-h-[66vh] sm:max-h-[70vh] lg:max-h-[72vh] w-auto h-auto max-w-[90vw] sm:max-w-[85vw] object-contain rounded-xl shadow-2xl transition-opacity duration-200"
                 />
               </div>
 
@@ -2929,15 +3125,18 @@ function HotelDetails() {
                         onClick={() =>
                           setRoomLightbox((prev) => ({ ...prev, currentIndex: idx }))
                         }
-                        className={`relative h-12 w-16 sm:h-14 sm:w-22 md:h-16 md:w-24 shrink-0 overflow-hidden rounded-lg border-2 transition-all cursor-pointer ${
-                          isActive
-                            ? "border-[#D7A441] scale-105 opacity-100 shadow-md ring-2 ring-[#D7A441]/50"
-                            : "border-transparent opacity-50 hover:opacity-90"
-                        }`}
+                        className={`relative h-12 w-16 sm:h-14 sm:w-22 md:h-16 md:w-24 shrink-0 overflow-hidden rounded-lg border-2 transition-all cursor-pointer ${isActive
+                          ? "border-[#D7A441] scale-105 opacity-100 shadow-md ring-2 ring-[#D7A441]/50"
+                          : "border-transparent opacity-50 hover:opacity-90"
+                          }`}
                       >
                         <img
                           src={imgUrl}
-                          alt={`Thumbnail ${idx + 1}`}
+                          alt={`${roomLightbox.categoryName} - photo ${idx + 1}`}
+                          width={96}
+                          height={64}
+                          loading="lazy"
+                          decoding="async"
                           className="h-full w-full object-cover"
                         />
                       </button>
