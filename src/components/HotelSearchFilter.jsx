@@ -40,7 +40,7 @@ export function formatDate(date) {
 }
 
 /**
- * Helper to format date in luxury style (e.g. 20 Sep 2026) matching the Home page
+ * Helper to format date display (e.g. 20 Sep 2026) matching the Home page
  */
 export function formatDateDisplay(dateStr) {
   if (!dateStr) return "Select Date";
@@ -1000,7 +1000,7 @@ export function HotelSearchBanner({
               </h1>
 
               <p className="text-xs sm:text-sm text-neutral-500 mt-1">
-                Handpicked stays across South India&apos;s finest destinations.
+                Find hotels, resorts and villas across our destinations.
               </p>
             </div>
           </div>
@@ -1194,7 +1194,7 @@ export function HotelSearchBanner({
                   </button>
                 </div>
 
-                {/* MOBILE LUXURY CALENDAR PANEL (WHEN EXPANDED) */}
+                {/* MOBILE CALENDAR PANEL (WHEN EXPANDED) */}
                 {mobileSheetTab === "calendar" && (
                   <div className="rounded-2xl border border-white/15 bg-[#0D0E12] p-4 shadow-xl text-left animate-in fade-in duration-200">
                     <div className="flex items-center justify-between mb-3 border-b border-white/10 pb-2.5">
@@ -1276,7 +1276,7 @@ export function HotelSearchBanner({
                     />
                   </button>
 
-                  {/* MOBILE LUXURY GUEST STEPPERS (WHEN EXPANDED) */}
+                  {/* MOBILE GUEST STEPPERS (WHEN EXPANDED) */}
                   {mobileSheetTab === "guests" && (
                     <div className="mt-2.5 rounded-2xl border border-white/15 bg-[#0D0E12] p-4 text-white shadow-xl animate-in fade-in duration-200">
                       {/* Adults Stepper */}

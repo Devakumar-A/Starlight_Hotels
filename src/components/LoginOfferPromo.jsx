@@ -302,6 +302,8 @@ export default function LoginOfferPromo({ delayMs = 4500, enabled = true }) {
                 <img
                   src={offerMobileImg}
                   alt="Starlight Exclusive Stay Offer"
+                  width={480}
+                  height={192}
                   className="h-full w-full object-cover object-center"
                   loading="lazy"
                   decoding="async"
@@ -327,6 +329,10 @@ export default function LoginOfferPromo({ delayMs = 4500, enabled = true }) {
                 <img
                   src={starlightLogo}
                   alt="Starlight Hotels"
+                  width={20}
+                  height={20}
+                  loading="lazy"
+                  decoding="async"
                   className="h-5 w-5 object-contain"
                 />
                 <span className="text-[11px] font-bold tracking-[0.2em] uppercase text-white/60">

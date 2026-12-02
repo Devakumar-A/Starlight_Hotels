@@ -88,7 +88,7 @@ export default function CookieConsent() {
         paddingBottom: "max(0.65rem, env(safe-area-inset-bottom))",
       }}
     >
-      {/* Luxury Glassmorphic Surface */}
+      {/* Glassmorphic Surface */}
       <div className="relative overflow-hidden rounded-2xl sm:rounded-3xl border border-white/15 bg-gradient-to-b from-[#141212]/98 via-[#0D0B0B]/98 to-[#080707]/98 text-white p-4 sm:p-5 shadow-[0_16px_45px_rgba(0,0,0,0.85),0_0_25px_rgba(215,164,65,0.12)] backdrop-blur-xl animate-cookie-slide-up">
         {/* Subtle Ambient Gold Accents */}
         <div className="pointer-events-none absolute -top-12 -right-12 h-32 w-32 rounded-full bg-[#D7A441]/10 blur-2xl" />

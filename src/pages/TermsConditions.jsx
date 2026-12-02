@@ -271,6 +271,9 @@ export default function TermsConditions() {
             <img
               src={starLogo}
               alt="Starlight Hotels"
+              width={36}
+              height={36}
+              decoding="async"
               className="h-7 w-7 sm:h-9 sm:w-9 object-contain drop-shadow-sm shrink-0"
             />
             <div className="flex flex-col min-w-0">

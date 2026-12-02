@@ -72,6 +72,7 @@ export async function getHotels() {
     } finally {
       hotelsInFlight = null;
     }
+
   })();
 
   return hotelsInFlight;
@@ -634,4 +635,167 @@ export async function createBookingV2({
   if (error) throw error;
 
   return data?.[0] || null;
+}
+
+// ---------------------------------------------------------
+// SEO HELPERS (ADDITIVE ONLY)
+// ---------------------------------------------------------
+
+let seoMapCache = null;
+let seoMapCacheTime = 0;
+
+export async function getHotelSeoMap() {
+  const now = Date.now();
+  if (seoMapCache && now - seoMapCacheTime < 60000) {
+    return seoMapCache;
+  }
+
+  try {
+    const { data, error } = await supabase
+      .from("hotel_seo")
+      .select("hotel_id, city_slug, slug, area");
+
+    if (!error && Array.isArray(data)) {
+      seoMapCache = new Map(data.map((item) => [item.hotel_id, item]));
+      seoMapCacheTime = Date.now();
+      return seoMapCache;
+    }
+  } catch (err) {
+    console.error("Error loading hotel_seo map:", err);
+  }
+
+  return new Map();
+}
+
+export function getHotelPath(hotel, seoMap, queryString = "") {
+  if (!hotel) return "/book-hotels";
+  const rawSeo = seoMap?.get(hotel.id) || hotel.hotel_seo;
+  const seo = Array.isArray(rawSeo) ? rawSeo[0] : rawSeo;
+  const qs = queryString
+    ? queryString.startsWith("?")
+      ? queryString
+      : `?${queryString}`
+    : "";
+
+  if (seo?.city_slug && seo?.slug) {
+    return `/hotels/${seo.city_slug}/${seo.slug}${qs}`;
+  }
+  return `/hotel/${hotel.id}${qs}`;
+}
+
+export async function getHotelSeo(hotelId) {
+  if (!hotelId) return null;
+  try {
+    const { data, error } = await supabase
+      .from("hotel_seo")
+      .select("hotel_id, city_slug, slug, seo_title, seo_description, area, created_at")
+      .eq("hotel_id", hotelId)
+      .maybeSingle();
+
+    if (!error && data) {
+      return data;
+    }
+  } catch (err) {
+    console.error("Error loading hotel_seo for hotel:", err);
+  }
+  return null;
+}
+
+export async function getHotelsMinPriceMap(hotelIds = []) {
+  try {
+    let query = supabase
+      .from("room_categories")
+      .select("hotel_id, default_price, is_active")
+      .eq("is_active", true);
+
+    if (hotelIds && hotelIds.length > 0) {
+      query = query.in("hotel_id", hotelIds);
+    }
+
+    const { data, error } = await query;
+    if (error || !Array.isArray(data)) return new Map();
+
+    const priceMap = new Map();
+    for (const row of data) {
+      const price = Number(row.default_price);
+      if (!Number.isNaN(price) && price > 0) {
+        const current = priceMap.get(row.hotel_id);
+        if (current === undefined || price < current) {
+          priceMap.set(row.hotel_id, price);
+        }
+      }
+    }
+    return priceMap;
+  } catch (err) {
+    console.error("Error loading hotel prices:", err);
+    return new Map();
+  }
+}
+
+// ---------------------------------------------------------
+// GET GOOGLE RATINGS & REVIEWS
+// ---------------------------------------------------------
+
+let googleRatingsMapCache = null;
+let googleRatingsMapCacheTime = 0;
+
+export async function getHotelsGoogleRatingsMap() {
+  const now = Date.now();
+  if (googleRatingsMapCache && now - googleRatingsMapCacheTime < CACHE_TTL_MS) {
+    return googleRatingsMapCache;
+  }
+
+  try {
+    const { data, error } = await supabase
+      .from("hotel_google_ratings")
+      .select("hotel_id, rating, review_count, google_maps_url");
+
+    if (!error && Array.isArray(data)) {
+      googleRatingsMapCache = new Map(data.map((item) => [item.hotel_id, item]));
+      googleRatingsMapCacheTime = Date.now();
+      return googleRatingsMapCache;
+    }
+  } catch (err) {
+    console.error("Error loading hotel_google_ratings map:", err);
+  }
+
+  return new Map();
+}
+
+export async function getHotelGoogleRating(hotelId) {
+  if (!hotelId) return null;
+  try {
+    const { data, error } = await supabase
+      .from("hotel_google_ratings")
+      .select("hotel_id, rating, review_count, google_maps_url")
+      .eq("hotel_id", hotelId)
+      .maybeSingle();
+
+    if (!error && data) {
+      return data;
+    }
+  } catch (err) {
+    console.error("Error loading hotel_google_ratings for hotel:", err);
+  }
+  return null;
+}
+
+export async function getHotelReviews(hotelId) {
+  if (!hotelId) return [];
+  try {
+    const { data, error } = await supabase
+      .from("hotel_reviews")
+      .select("id, hotel_id, reviewer_name, rating, review_text, review_date, sort_order, is_visible")
+      .eq("hotel_id", hotelId)
+      .eq("is_visible", true)
+      .order("sort_order", { ascending: true })
+      .limit(20);
+
+    if (!error && Array.isArray(data)) {
+      return data;
+    }
+  } catch (err) {
+    console.error("Error loading hotel_reviews:", err);
+  }
+  return [];
 }

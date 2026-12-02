@@ -13,6 +13,8 @@ import HourlyAvailableHotels from "./pages/hourly/HourlyAvailableHotels";
 const AboutUs = lazy(() => import("./pages/AboutUs"));
 const Availability = lazy(() => import("./pages/Availability"));
 const HotelDetails = lazy(() => import("./pages/HotelDetails"));
+const HotelSlugPage = lazy(() => import("./pages/HotelSlugPage"));
+const DestinationHubPage = lazy(() => import("./pages/DestinationHubPage"));
 const Bookings = lazy(() => import("./pages/Bookings"));
 const MyBookings = lazy(() => import("./pages/MyBookings"));
 const NotFound = lazy(() => import("./pages/NotFound"));
@@ -79,6 +81,57 @@ function App() {
               <Route path="/signup" element={<Signup />} />
 
               <Route path="/hotel/:hotelId" element={<HotelDetails />} />
+              <Route path="/hotels/:city/:slug" element={<HotelSlugPage />} />
+
+              <Route
+                path="/hotels-in-pondicherry"
+                element={<DestinationHubPage hubKeyProp="hotels-in-pondicherry" />}
+              />
+              <Route
+                path="/hotels-in-t-nagar"
+                element={<DestinationHubPage hubKeyProp="hotels-in-t-nagar" />}
+              />
+              <Route
+                path="/hotels-in-chennai"
+                element={<DestinationHubPage hubKeyProp="hotels-in-chennai" />}
+              />
+              <Route
+                path="/hotels-in-kodaikanal"
+                element={<DestinationHubPage hubKeyProp="hotels-in-kodaikanal" />}
+              />
+              <Route
+                path="/hotels-in-kottakuppam"
+                element={<DestinationHubPage hubKeyProp="hotels-in-kottakuppam" />}
+              />
+              <Route
+                path="/hotels-in-auroville"
+                element={<DestinationHubPage hubKeyProp="hotels-in-auroville" />}
+              />
+              <Route
+                path="/pondicherry-hotels-with-swimming-pool"
+                element={<DestinationHubPage hubKeyProp="pondicherry-hotels-with-swimming-pool" />}
+              />
+              <Route
+                path="/beach-hotels-in-pondicherry"
+                element={<DestinationHubPage hubKeyProp="beach-hotels-in-pondicherry" />}
+              />
+              <Route
+                path="/villas-in-pondicherry"
+                element={<DestinationHubPage hubKeyProp="villas-in-pondicherry" />}
+              />
+              <Route
+                path="/budget-hotels-in-pondicherry"
+                element={<DestinationHubPage hubKeyProp="budget-hotels-in-pondicherry" />}
+              />
+              <Route
+                path="/rooms-in-pondicherry"
+                element={<DestinationHubPage hubKeyProp="rooms-in-pondicherry" />}
+              />
+              <Route
+                path="/where-to-stay-in-pondicherry"
+                element={<DestinationHubPage hubKeyProp="where-to-stay-in-pondicherry" />}
+              />
+              <Route path="/destinations/:hubSlug" element={<DestinationHubPage />} />
 
               <Route path="/bookings" element={<Bookings />} />
               <Route path="/booking" element={<Bookings />} />
@@ -105,11 +158,6 @@ function App() {
               <Route path="/partner-with-us" element={<PartnerWithUs />} />
               <Route path="/partners" element={<PartnerWithUs />} />
 
-              <Route
-                path="/hourly-availability"
-                element={<HourlyAvailableHotels />}
-              />
-              <Route path="/hourly/hotel/:hotelId" element={<HotelDetailsHr />} />
               <Route
                 path="/hourly-availability"
                 element={<HourlyAvailableHotels />}

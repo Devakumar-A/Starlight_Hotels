@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
+import { HERO_BADGE, HERO_SUBTITLE } from "../config/brand";
 import {
   MapPin,
   Building2,
@@ -176,14 +177,6 @@ const DESTINATIONS = [
     city: "Pondicherry",
     queryValue: "Pondicherry",
     hotelId: "f9a3b244-de2a-43bd-bd4a-55a08de6f216",
-  },
-  {
-    type: "property",
-    name: "Jardin pradisiaque",
-    subtext: "Kottakuppam, Pondicherry",
-    city: "Pondicherry",
-    queryValue: "Pondicherry",
-    hotelId: "c37bc8dd-51a1-4c90-86ea-7b5144213804",
   },
   {
     type: "property",
@@ -700,23 +693,24 @@ export default function Hero({ onSearch, stayType, setStayType }) {
       ===================================================== */}
       <div className="relative z-10 mx-auto max-w-7xl px-4 sm:px-8 lg:px-12 w-full flex flex-col items-center sm:items-start text-center sm:text-left">
 
-        {/* 5-STAR LUXURY BADGE */}
+        {/* STAYS BADGE */}
         <div className="inline-flex items-center gap-2 rounded-full border border-white/20 bg-black/40 px-3.5 sm:px-4 py-1.5 backdrop-blur-md shadow-lg mb-3 sm:mb-5">
           <Sparkles size={12} className="text-[#D7A441] fill-[#D7A441]" />
           <span className="text-[10px] sm:text-xs font-semibold tracking-[0.2em] text-white uppercase font-sans">
-            5-Star Luxury Stays
+            {HERO_BADGE}
           </span>
         </div>
 
         {/* HEADLINE */}
         <h1 className="text-3xl sm:text-5xl lg:text-6xl xl:text-7xl font-bold tracking-tight text-white leading-tight font-sans drop-shadow-md">
-          Discover <br className="sm:hidden" />
-          <span className="text-[#D7A441]">Luxury</span> Stays
+          Find Your <br className="sm:hidden" />
+          <span className="text-[#D7A441]">Stay</span>
+          <span className="sr-only"> at Starlight Hotels</span>
         </h1>
 
         {/* SUBTITLE */}
         <p className="mt-2 sm:mt-3 max-w-2xl text-xs sm:text-base lg:text-lg text-white/90 font-normal leading-relaxed drop-shadow">
-          Handpicked hotels &amp; resorts across India&apos;s finest destinations.
+          {HERO_SUBTITLE}
         </p>
 
         {/* CAROUSEL DOTS INDICATOR (MATCHING IMAGE 1) */}

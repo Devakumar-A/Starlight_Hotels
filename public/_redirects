@@ -1,5 +1,41 @@
-/robots.txt    /robots.txt    200
-/humans.txt    /humans.txt    200
-/llms.txt      /llms.txt      200
-/sitemap.xml   /sitemap.xml   200
-/*             /index.html    200
+# Domain & Protocol Canonicalization (Netlify 301!)
+http://www.starlighthotels.in/*   https://starlighthotels.in/:splat   301!
+https://www.starlighthotels.in/*  https://starlighthotels.in/:splat   301!
+http://starlighthotels.in/*       https://starlighthotels.in/:splat   301!
+
+# Static asset pass-through
+/robots.txt       /robots.txt       200
+/humans.txt       /humans.txt       200
+/llms.txt         /llms.txt         200
+/sitemap.xml      /sitemap.xml      200
+/favicon.ico      /favicon.ico      200
+/site.webmanifest /site.webmanifest 200
+
+# Hotel Legacy UUID 301 Redirects
+/hotel/13500953-6932-479a-acbb-dd3056a2cf51  /hotels/chennai/starlight-hotels-dlf-manapakkam  301
+/hotel/437c8e6b-8c72-46ce-aca2-bb0a21c41094  /hotels/chennai/starlight-hotels-pondy-bazaar-t-nagar  301
+/hotel/7a07fdd9-19d0-44d5-ab95-c59a6abb3c40  /hotels/chennai/starlight-hotels-mylapore  301
+/hotel/86d978a6-f9c8-433b-b940-25628f2e8dfb  /hotels/chennai/starlight-hotels-t-nagar  301
+/hotel/c4947238-84d8-440e-8b17-093ec1bdb543  /hotels/chennai/ar-residency-t-nagar  301
+/hotel/c82b2c6d-3503-4943-8a2b-ec73cec3bb3a  /hotels/chennai/starlight-hotels-omr-thoraipakkam  301
+/hotel/1799721d-e784-4ac2-8e98-6f1a754c62a4  /hotels/pondicherry/hotel-mgr-residency-lawspet  301
+/hotel/1e86a6df-a2c7-42ea-a187-3b56d97e75ac  /hotels/pondicherry/ss-grand-kottakuppam  301
+/hotel/22b30f73-e3eb-4bf7-a914-f0afd17b4def  /hotels/pondicherry/vmb-residency-karuvadikuppam  301
+/hotel/43426af8-5967-4389-a18c-5021a7e35cd5  /hotels/pondicherry/hotel-1square-auroville  301
+/hotel/57dd75ca-fd03-47bf-8df2-1bcad7ff027c  /hotels/pondicherry/casa-luna-beach-villa-bommayapalayam  301
+/hotel/9b1553bd-578a-41bd-8852-790f25da2005  /hotels/pondicherry/casa-meena-villa-serenity-beach  301
+/hotel/b4acb26a-fdf1-465f-bc9d-6d891779d7e3  /hotels/pondicherry/grand-ocean-lenin-street  301
+/hotel/bee4bb75-2e78-4d53-a4b3-ba5a6a567302  /hotels/pondicherry/starlight-pondy-beach-resort-auroville  301
+/hotel/f9a3b244-de2a-43bd-bd4a-55a08de6f216  /hotels/pondicherry/signature-grande-kottakuppam  301
+/hotel/4b6283cb-639a-47dd-bf6d-343478c0874a  /hotels/kodaikanal/starlight-hotels-kodai  301
+/hotel/c37bc8dd-51a1-4c90-86ea-7b5144213804  /hotels-in-pondicherry  301
+
+# Single Page App routing fallback (clean shell without homepage canonical/schema)
+/                 /index.html       200
+/*.ico            /_spa_index.html  404
+/*.png            /_spa_index.html  404
+/*.svg            /_spa_index.html  404
+/*.webp           /_spa_index.html  404
+/*.jpg            /_spa_index.html  404
+/*.jpeg           /_spa_index.html  404
+/*                /_spa_index.html  200

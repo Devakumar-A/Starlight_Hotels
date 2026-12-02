@@ -1,13 +1,13 @@
 # Starlight Hotels
 
-> Starlight Hotels is a boutique hospitality brand providing curated luxury stays, boutique hotels, and hillside retreats across South India, specifically operating in Chennai, Pondicherry, and Kodaikanal.
+> Starlight Hotels is a hospitality brand providing stays, hotels, and hillside retreats across South India, specifically operating in Chennai, Pondicherry, and Kodaikanal.
 
-Guests can discover handpicked hotel accommodations, search room availability across destinations, view detailed room categories with amenities, and make direct reservations online. The platform provides real-time room availability, direct booking rates, transparent reservation management, and dedicated concierge assistance.
+Guests can discover hotel accommodations, search room availability across destinations, view detailed room categories with amenities, and make direct reservations online. The platform provides real-time room availability, direct booking rates, transparent reservation management, and dedicated concierge assistance.
 
 Reservations operate via a simple online workflow: visitors search destination cities and dates, select an available property, choose their room tier, and complete booking confirmation. Guests can also access their booking history under their user account or contact the 24/7 central concierge desk for direct booking support.
 
 ## Pages
-- [Home](https://starlighthotels.in/): luxury boutique hotel collection and featured stays across South India
+- [Home](https://starlighthotels.in/): hotel collection and featured stays across South India
 - [Book Hotels & Stays](https://starlighthotels.in/book-hotels): search destinations, dates, and live room availability
 - [About Us](https://starlighthotels.in/about-us): brand story, distinctive destinations, and core hospitality values
 - [Frequently Asked Questions](https://starlighthotels.in/faqs): verified guidelines on check-in, policies, cancellations, and guest identity requirements
