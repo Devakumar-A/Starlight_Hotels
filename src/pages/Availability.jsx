@@ -19,7 +19,7 @@ import {
 } from "lucide-react";
 
 import {
-  getAvailability,
+  getAvailabilityV2,
   getHotels,
   getRoomCategories,
   getRoomPricing,
@@ -452,11 +452,14 @@ function Availability() {
         // Check availability across hotels so switching filters doesn't leave hotels unqueried
         const results = await Promise.all(
           hotels.map(async (hotel) => {
-            const data = await getAvailability(
-              hotel.id,
-              checkIn,
-              checkOut
-            );
+            const data = await getAvailabilityV2({
+              hotelId: hotel.id,
+              stayType: "full_day",
+              checkInDate: checkIn,
+              checkOutDate: checkOut,
+              startTime: null,
+              durationHours: null,
+            });
 
             return data.map((item) => ({
               ...item,
@@ -507,7 +510,7 @@ function Availability() {
           1,
           Math.round(
             (new Date(checkOut).getTime() - new Date(checkIn).getTime()) /
-              (1000 * 60 * 60 * 24)
+            (1000 * 60 * 60 * 24)
           ) || 1
         );
 
@@ -622,11 +625,11 @@ function Availability() {
       1,
       Math.round(
         (new Date(checkOut).getTime() - new Date(checkIn).getTime()) /
-          (1000 * 60 * 60 * 24)
+        (1000 * 60 * 60 * 24)
       ) || 1
     );
 
-    const hasAvailData = availability.length > 0 && hotelAvail.length > 0;
+    const hasAvailData = !loadingAvailability;
 
     // Merge availability inventory and pricing into room categories
     const categoriesWithInventory = hotelCategories.map((cat) => {
@@ -634,8 +637,8 @@ function Availability() {
       const availableRooms = availItem
         ? Number(availItem.available_rooms)
         : hasAvailData
-        ? 0
-        : Number(cat.total_rooms) || 0;
+          ? 0
+          : Number(cat.total_rooms) || 0;
 
       const accommodates = canCategoryAccommodate(cat, totalGuests, roomsCount);
       const isAvailable = availableRooms > 0;
@@ -686,10 +689,10 @@ function Availability() {
       eligibleCategories.length > 0
         ? eligibleCategories
         : accommodatingCategories.length > 0
-        ? accommodatingCategories
-        : availableCategories.length > 0
-        ? availableCategories
-        : categoriesWithInventory.filter((c) => c.hasPrice);
+          ? accommodatingCategories
+          : availableCategories.length > 0
+            ? availableCategories
+            : categoriesWithInventory.filter((c) => c.hasPrice);
 
     let lowestPriceCat = null;
     if (candidates.length > 0) {
@@ -777,7 +780,7 @@ function Availability() {
 
         // Date availability filter: exclude properties known to have 0 rooms available for selected stay
         const pricingInfo = getHotelPricingInfo(hotel.id);
-        const hasAvailData = availability.length > 0;
+        const hasAvailData = !loadingAvailability;
         if (hasAvailData && checkIn && checkOut) {
           if (!pricingInfo.hasAvailableRooms) {
             return false;
@@ -921,237 +924,229 @@ function Availability() {
           formatDateFn={formatDate}
         >
 
-              {/* MOBILE BALANCED FILTER & SORT ROW */}
-              <div className="grid grid-cols-2 gap-3 mb-5 lg:hidden">
-                {/* 1. Filter Stays Button */}
+          {/* MOBILE BALANCED FILTER & SORT ROW */}
+          <div className="grid grid-cols-2 gap-3 mb-5 lg:hidden">
+            {/* 1. Filter Stays Button */}
+            <button
+              type="button"
+              onClick={() => setMobileFiltersOpen(true)}
+              className="flex items-center justify-between h-11 px-3.5 rounded-2xl border border-[#F2E8DC] bg-white text-xs font-bold text-[#0B1527] shadow-sm hover:border-[#D7A441] active:scale-98 transition cursor-pointer"
+            >
+              <div className="flex items-center gap-2 min-w-0">
+                <div className="flex h-6 w-6 shrink-0 items-center justify-center rounded-lg bg-[#FAF3E7] text-[#C5922C]">
+                  <SlidersHorizontal size={13} />
+                </div>
+                <span className="truncate">Filter Stays</span>
+              </div>
+              {activeFilterCount > 0 && (
+                <span className="flex h-5 min-w-[20px] items-center justify-center rounded-full bg-[#C5922C] px-1.5 text-[10px] font-bold text-white shadow-xs shrink-0">
+                  {activeFilterCount}
+                </span>
+              )}
+            </button>
+
+            {/* 2. Sort Button (Opens mobile sort popup) */}
+            <div ref={mobileSortRef} className="relative">
+              <button
+                type="button"
+                onClick={() => setSortOpen(!sortOpen)}
+                className={`flex items-center justify-between w-full h-11 px-3.5 rounded-2xl border bg-white text-xs font-bold text-[#0B1527] shadow-sm active:scale-98 transition cursor-pointer ${sortOpen
+                  ? "border-[#D7A441] ring-2 ring-[#D7A441]/20"
+                  : "border-[#F2E8DC] hover:border-[#D7A441]"
+                  }`}
+              >
+                <div className="flex items-center gap-2 min-w-0">
+                  <div className="flex h-6 w-6 shrink-0 items-center justify-center rounded-lg bg-[#FAF3E7] text-[#C5922C]">
+                    <ArrowUpDown size={13} />
+                  </div>
+                  <span className="truncate">
+                    {sortOptions.find((o) => o.value === sortBy)?.label || "Sort"}
+                  </span>
+                </div>
+                <ChevronDown
+                  size={14}
+                  className={`text-neutral-400 shrink-0 transition-transform duration-200 ${sortOpen ? "rotate-180 text-[#C5922C]" : ""
+                    }`}
+                />
+              </button>
+
+              {/* Mobile Sort Dropdown */}
+              {sortOpen && (
+                <div className="absolute right-0 top-full mt-2 z-50 w-64 max-w-[calc(100vw-2rem)] origin-top-right rounded-2xl border border-neutral-200/90 bg-white/95 p-1.5 shadow-[0_16px_40px_rgba(0,0,0,0.14)] backdrop-blur-xl animate-in fade-in zoom-in-95 duration-150">
+                  <div className="px-3 py-1.5 mb-1 border-b border-neutral-100 flex items-center justify-between">
+                    <span className="text-[10px] font-bold uppercase tracking-wider text-neutral-400">
+                      Sort Stays By
+                    </span>
+                    <span className="h-1.5 w-1.5 rounded-full bg-[#D7A441]" />
+                  </div>
+                  <div className="space-y-1">
+                    {sortOptions.map((option) => {
+                      const isSelected = sortBy === option.value;
+                      return (
+                        <button
+                          key={option.value}
+                          type="button"
+                          onClick={() => {
+                            setSortBy(option.value);
+                            setSortOpen(false);
+                          }}
+                          className={`w-full flex items-center justify-between rounded-xl px-3 py-2 text-left transition-all cursor-pointer ${isSelected
+                            ? "bg-[#FAF5EB] text-[#966A1E] font-bold border border-[#D7A441]/25 shadow-xs"
+                            : "text-neutral-700 hover:bg-neutral-50 hover:text-neutral-950 font-medium"
+                            }`}
+                        >
+                          <div>
+                            <p className={`text-xs ${isSelected ? "font-bold text-neutral-950" : "font-medium text-neutral-800"}`}>
+                              {option.label}
+                            </p>
+                            <p className="text-[10px] text-neutral-400 mt-0.5">
+                              {option.description}
+                            </p>
+                          </div>
+                          {isSelected && (
+                            <div className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-[#D7A441] text-neutral-950 shadow-xs">
+                              <Check size={12} className="stroke-[3]" />
+                            </div>
+                          )}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+              )}
+            </div>
+          </div>
+
+          {/* RESULTS TOOLBAR (EXACT MATCH TO REFERENCE SCREENSHOT) */}
+          <div className="mb-6 sm:mb-8 flex flex-wrap items-center justify-between gap-4 pb-4 border-b border-neutral-200/70">
+            <div className="min-w-0">
+              <h2 className="text-2xl sm:text-3xl font-bold tracking-tight text-[#0B1527] font-serif">
+                Available Stays
+              </h2>
+              <div className="flex flex-wrap items-center gap-2 mt-1">
+                <p className="text-xs sm:text-sm text-neutral-500 font-medium">
+                  Showing {filteredHotels.length} {filteredHotels.length === 1 ? "property" : "properties"}
+                </p>
+                {selectedHotel && (
+                  <span className="inline-flex items-center gap-1.5 rounded-full bg-[#D7A441]/15 border border-[#D7A441]/30 px-2.5 py-0.5 text-[11px] font-semibold text-[#8B651B]">
+                    <span>Hotel: {selectedHotel.hotel_name}</span>
+                    <button
+                      type="button"
+                      onClick={() => setHotelId("")}
+                      className="hover:text-black transition cursor-pointer p-0.5"
+                      title="Show all hotels"
+                    >
+                      <X size={12} />
+                    </button>
+                  </span>
+                )}
+              </div>
+            </div>
+
+            {/* RIGHT CONTROLS: SORT PILL DROPDOWN + INDEPENDENT VIEW TOGGLES */}
+            <div className="flex items-center gap-3 shrink-0 ml-auto">
+              {/* DESKTOP LUXURY SORT DROPDOWN PILL */}
+              <div ref={sortRef} className="relative hidden lg:block">
                 <button
                   type="button"
-                  onClick={() => setMobileFiltersOpen(true)}
-                  className="flex items-center justify-between h-11 px-3.5 rounded-2xl border border-[#F2E8DC] bg-white text-xs font-bold text-[#0B1527] shadow-sm hover:border-[#D7A441] active:scale-98 transition cursor-pointer"
+                  onClick={() => setSortOpen(!sortOpen)}
+                  className={`group flex items-center gap-2 rounded-full border bg-white px-4 py-2 text-left shadow-2xs transition-all duration-200 cursor-pointer ${sortOpen
+                    ? "border-[#D7A441] ring-2 ring-[#D7A441]/20 shadow-md"
+                    : "border-neutral-200/90 hover:border-[#D7A441]/50 hover:shadow-xs"
+                    }`}
+                  aria-label="Sort stays"
+                  aria-expanded={sortOpen}
                 >
-                  <div className="flex items-center gap-2 min-w-0">
-                    <div className="flex h-6 w-6 shrink-0 items-center justify-center rounded-lg bg-[#FAF3E7] text-[#C5922C]">
-                      <SlidersHorizontal size={13} />
-                    </div>
-                    <span className="truncate">Filter Stays</span>
-                  </div>
-                  {activeFilterCount > 0 && (
-                    <span className="flex h-5 min-w-[20px] items-center justify-center rounded-full bg-[#C5922C] px-1.5 text-[10px] font-bold text-white shadow-xs shrink-0">
-                      {activeFilterCount}
-                    </span>
-                  )}
+                  <ArrowUpDown size={13} className="text-[#C59A45] transition-transform group-hover:scale-110" />
+                  <span className="text-xs font-semibold text-neutral-700">
+                    SORT: <span className="font-bold text-neutral-900">{sortOptions.find((o) => o.value === sortBy)?.label || "Recommended"}</span>
+                  </span>
+                  <ChevronDown
+                    size={13}
+                    className={`text-neutral-400 transition-transform duration-200 ml-0.5 ${sortOpen ? "rotate-180 text-[#C59A45]" : "group-hover:text-neutral-700"
+                      }`}
+                  />
                 </button>
 
-                {/* 2. Sort Button (Opens mobile sort popup) */}
-                <div ref={mobileSortRef} className="relative">
-                  <button
-                    type="button"
-                    onClick={() => setSortOpen(!sortOpen)}
-                    className={`flex items-center justify-between w-full h-11 px-3.5 rounded-2xl border bg-white text-xs font-bold text-[#0B1527] shadow-sm active:scale-98 transition cursor-pointer ${
-                      sortOpen
-                        ? "border-[#D7A441] ring-2 ring-[#D7A441]/20"
-                        : "border-[#F2E8DC] hover:border-[#D7A441]"
-                    }`}
-                  >
-                    <div className="flex items-center gap-2 min-w-0">
-                      <div className="flex h-6 w-6 shrink-0 items-center justify-center rounded-lg bg-[#FAF3E7] text-[#C5922C]">
-                        <ArrowUpDown size={13} />
-                      </div>
-                      <span className="truncate">
-                        {sortOptions.find((o) => o.value === sortBy)?.label || "Sort"}
+                {/* Desktop Popup */}
+                {sortOpen && (
+                  <div className="absolute right-0 top-full mt-2 z-50 w-64 origin-top-right rounded-2xl border border-neutral-200/90 bg-white/95 p-1.5 shadow-[0_16px_40px_rgba(0,0,0,0.14)] backdrop-blur-xl animate-in fade-in zoom-in-95 duration-150">
+                    <div className="px-3 py-1.5 mb-1 border-b border-neutral-100 flex items-center justify-between">
+                      <span className="text-[10px] font-bold uppercase tracking-wider text-neutral-400">
+                        Sort Stays By
                       </span>
+                      <span className="h-1.5 w-1.5 rounded-full bg-[#C59A45]" />
                     </div>
-                    <ChevronDown
-                      size={14}
-                      className={`text-neutral-400 shrink-0 transition-transform duration-200 ${
-                        sortOpen ? "rotate-180 text-[#C5922C]" : ""
-                      }`}
-                    />
-                  </button>
 
-                  {/* Mobile Sort Dropdown */}
-                  {sortOpen && (
-                    <div className="absolute right-0 top-full mt-2 z-50 w-64 max-w-[calc(100vw-2rem)] origin-top-right rounded-2xl border border-neutral-200/90 bg-white/95 p-1.5 shadow-[0_16px_40px_rgba(0,0,0,0.14)] backdrop-blur-xl animate-in fade-in zoom-in-95 duration-150">
-                      <div className="px-3 py-1.5 mb-1 border-b border-neutral-100 flex items-center justify-between">
-                        <span className="text-[10px] font-bold uppercase tracking-wider text-neutral-400">
-                          Sort Stays By
-                        </span>
-                        <span className="h-1.5 w-1.5 rounded-full bg-[#D7A441]" />
-                      </div>
-                      <div className="space-y-1">
-                        {sortOptions.map((option) => {
-                          const isSelected = sortBy === option.value;
-                          return (
-                            <button
-                              key={option.value}
-                              type="button"
-                              onClick={() => {
-                                setSortBy(option.value);
-                                setSortOpen(false);
-                              }}
-                              className={`w-full flex items-center justify-between rounded-xl px-3 py-2 text-left transition-all cursor-pointer ${
-                                isSelected
-                                  ? "bg-[#FAF5EB] text-[#966A1E] font-bold border border-[#D7A441]/25 shadow-xs"
-                                  : "text-neutral-700 hover:bg-neutral-50 hover:text-neutral-950 font-medium"
+                    <div className="space-y-1">
+                      {sortOptions.map((option) => {
+                        const isSelected = sortBy === option.value;
+                        return (
+                          <button
+                            key={option.value}
+                            type="button"
+                            onClick={() => {
+                              setSortBy(option.value);
+                              setSortOpen(false);
+                            }}
+                            className={`w-full flex items-center justify-between rounded-xl px-3 py-2 text-left transition-all cursor-pointer ${isSelected
+                              ? "bg-[#FAF5EB] text-[#966A1E] font-bold border border-[#D7A441]/25 shadow-xs"
+                              : "text-neutral-700 hover:bg-neutral-50 hover:text-neutral-950 font-medium"
                               }`}
-                            >
-                              <div>
-                                <p className={`text-xs ${isSelected ? "font-bold text-neutral-950" : "font-medium text-neutral-800"}`}>
-                                  {option.label}
-                                </p>
-                                <p className="text-[10px] text-neutral-400 mt-0.5">
-                                  {option.description}
-                                </p>
+                          >
+                            <div>
+                              <p className={`text-sm ${isSelected ? "font-bold text-neutral-950" : "font-medium text-neutral-800"}`}>
+                                {option.label}
+                              </p>
+                              <p className="text-[10px] text-neutral-400 mt-0.5">
+                                {option.description}
+                              </p>
+                            </div>
+
+                            {isSelected && (
+                              <div className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-[#C59A45] text-white shadow-xs">
+                                <Check size={12} className="stroke-[3]" />
                               </div>
-                              {isSelected && (
-                                <div className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-[#D7A441] text-neutral-950 shadow-xs">
-                                  <Check size={12} className="stroke-[3]" />
-                                </div>
-                              )}
-                            </button>
-                          );
-                        })}
-                      </div>
+                            )}
+                          </button>
+                        );
+                      })}
                     </div>
-                  )}
-                </div>
+                  </div>
+                )}
               </div>
 
-              {/* RESULTS TOOLBAR (EXACT MATCH TO REFERENCE SCREENSHOT) */}
-              <div className="mb-6 sm:mb-8 flex flex-wrap items-center justify-between gap-4 pb-4 border-b border-neutral-200/70">
-                <div className="min-w-0">
-                  <h2 className="text-2xl sm:text-3xl font-bold tracking-tight text-[#0B1527] font-serif">
-                    Available Stays
-                  </h2>
-                  <div className="flex flex-wrap items-center gap-2 mt-1">
-                    <p className="text-xs sm:text-sm text-neutral-500 font-medium">
-                      Showing {filteredHotels.length} {filteredHotels.length === 1 ? "property" : "properties"}
-                    </p>
-                    {selectedHotel && (
-                      <span className="inline-flex items-center gap-1.5 rounded-full bg-[#D7A441]/15 border border-[#D7A441]/30 px-2.5 py-0.5 text-[11px] font-semibold text-[#8B651B]">
-                        <span>Hotel: {selectedHotel.hotel_name}</span>
-                        <button
-                          type="button"
-                          onClick={() => setHotelId("")}
-                          className="hover:text-black transition cursor-pointer p-0.5"
-                          title="Show all hotels"
-                        >
-                          <X size={12} />
-                        </button>
-                      </span>
-                    )}
-                  </div>
-                </div>
-
-                {/* RIGHT CONTROLS: SORT PILL DROPDOWN + INDEPENDENT VIEW TOGGLES */}
-                <div className="flex items-center gap-3 shrink-0 ml-auto">
-                  {/* DESKTOP SORT DROPDOWN PILL */}
-                  <div ref={sortRef} className="relative hidden lg:block">
-                    <button
-                      type="button"
-                      onClick={() => setSortOpen(!sortOpen)}
-                      className={`group flex items-center gap-2 rounded-full border bg-white px-4 py-2 text-left shadow-2xs transition-all duration-200 cursor-pointer ${
-                        sortOpen
-                          ? "border-[#D7A441] ring-2 ring-[#D7A441]/20 shadow-md"
-                          : "border-neutral-200/90 hover:border-[#D7A441]/50 hover:shadow-xs"
-                      }`}
-                      aria-label="Sort stays"
-                      aria-expanded={sortOpen}
-                    >
-                      <ArrowUpDown size={13} className="text-[#C59A45] transition-transform group-hover:scale-110" />
-                      <span className="text-xs font-semibold text-neutral-700">
-                        SORT: <span className="font-bold text-neutral-900">{sortOptions.find((o) => o.value === sortBy)?.label || "Recommended"}</span>
-                      </span>
-                      <ChevronDown
-                        size={13}
-                        className={`text-neutral-400 transition-transform duration-200 ml-0.5 ${
-                          sortOpen ? "rotate-180 text-[#C59A45]" : "group-hover:text-neutral-700"
-                        }`}
-                      />
-                    </button>
-
-                    {/* Desktop Popup */}
-                    {sortOpen && (
-                      <div className="absolute right-0 top-full mt-2 z-50 w-64 origin-top-right rounded-2xl border border-neutral-200/90 bg-white/95 p-1.5 shadow-[0_16px_40px_rgba(0,0,0,0.14)] backdrop-blur-xl animate-in fade-in zoom-in-95 duration-150">
-                        <div className="px-3 py-1.5 mb-1 border-b border-neutral-100 flex items-center justify-between">
-                          <span className="text-[10px] font-bold uppercase tracking-wider text-neutral-400">
-                            Sort Stays By
-                          </span>
-                          <span className="h-1.5 w-1.5 rounded-full bg-[#C59A45]" />
-                        </div>
-
-                        <div className="space-y-1">
-                          {sortOptions.map((option) => {
-                            const isSelected = sortBy === option.value;
-                            return (
-                              <button
-                                key={option.value}
-                                type="button"
-                                onClick={() => {
-                                  setSortBy(option.value);
-                                  setSortOpen(false);
-                                }}
-                                className={`w-full flex items-center justify-between rounded-xl px-3 py-2 text-left transition-all cursor-pointer ${
-                                  isSelected
-                                    ? "bg-[#FAF5EB] text-[#966A1E] font-bold border border-[#D7A441]/25 shadow-xs"
-                                    : "text-neutral-700 hover:bg-neutral-50 hover:text-neutral-950 font-medium"
-                                }`}
-                              >
-                                <div>
-                                  <p className={`text-sm ${isSelected ? "font-bold text-neutral-950" : "font-medium text-neutral-800"}`}>
-                                    {option.label}
-                                  </p>
-                                  <p className="text-[10px] text-neutral-400 mt-0.5">
-                                    {option.description}
-                                  </p>
-                                </div>
-
-                                {isSelected && (
-                                  <div className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-[#C59A45] text-white shadow-xs">
-                                    <Check size={12} className="stroke-[3]" />
-                                  </div>
-                                )}
-                              </button>
-                            );
-                          })}
-                        </div>
-                      </div>
-                    )}
-                  </div>
-
-                  {/* Grid / List View Toggle (Individual Golden/White Rounded Buttons) */}
-                  <div className="flex items-center gap-2">
-                    <button
-                      type="button"
-                      onClick={() => setViewMode("grid")}
-                      className={`flex h-9 w-9 items-center justify-center rounded-xl transition cursor-pointer active:scale-95 ${
-                        viewMode === "grid"
-                          ? "bg-[#C59A45] text-white shadow-xs"
-                          : "border border-neutral-200/90 bg-white text-neutral-600 hover:bg-neutral-50"
-                      }`}
-                      title="Grid view"
-                      aria-label="Grid view"
-                    >
-                      <LayoutGrid size={16} />
-                    </button>
-                    <button
-                      type="button"
-                      onClick={handleListViewClick}
-                      className={`flex h-9 w-9 items-center justify-center rounded-xl transition cursor-pointer active:scale-95 ${
-                        viewMode === "list"
-                          ? "bg-[#C59A45] text-white shadow-xs"
-                          : "border border-neutral-200/90 bg-white text-neutral-600 hover:bg-neutral-50"
-                      }`}
-                      title="List view"
-                      aria-label="List view"
-                    >
-                      <List size={16} />
-                    </button>
-                  </div>
-                </div>
+              {/* Grid / List View Toggle (Individual Golden/White Rounded Buttons) */}
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => setViewMode("grid")}
+                  className={`flex h-9 w-9 items-center justify-center rounded-xl transition cursor-pointer active:scale-95 ${viewMode === "grid"
+                    ? "bg-[#C59A45] text-white shadow-xs"
+                    : "border border-neutral-200/90 bg-white text-neutral-600 hover:bg-neutral-50"
+                    }`}
+                  title="Grid view"
+                  aria-label="Grid view"
+                >
+                  <LayoutGrid size={16} />
+                </button>
+                <button
+                  type="button"
+                  onClick={handleListViewClick}
+                  className={`flex h-9 w-9 items-center justify-center rounded-xl transition cursor-pointer active:scale-95 ${viewMode === "list"
+                    ? "bg-[#C59A45] text-white shadow-xs"
+                    : "border border-neutral-200/90 bg-white text-neutral-600 hover:bg-neutral-50"
+                    }`}
+                  title="List view"
+                  aria-label="List view"
+                >
+                  <List size={16} />
+                </button>
               </div>
+            </div>
+          </div>
 
-              {/* ERROR NOTICE */}
+          {/* ERROR NOTICE */}
               {error && (
                 <div className="mb-6 rounded-2xl border border-red-200 bg-red-50/60 p-4 text-xs sm:text-sm text-red-700">
                   {error}
@@ -1184,17 +1179,8 @@ function Availability() {
                   } = pricingInfo;
 
                   // Determine categories to display for party
-                  const partyCategories =
-                    eligibleCategories.length > 0
-                      ? eligibleCategories
-                      : accommodatingCategories.length > 0
-                      ? accommodatingCategories
-                      : availableCategories;
-
-                  const displayedCategories =
-                    partyCategories.length > 0
-                      ? partyCategories
-                      : categoriesWithInventory;
+                  const partyCategories = eligibleCategories;
+                  const displayedCategories = eligibleCategories;
 
                   const hotelImage = hotelImages[hotel.id];
                   const googleRating = googleRatingsMap?.get(hotel.id);
@@ -1490,7 +1476,6 @@ function Availability() {
                                 <ArrowRight size={14} className="text-[#F3CF7A] stroke-[2.5]" />
                               </Link>
                             </div>
-
                           </div>
                         </div>
 
@@ -1501,28 +1486,28 @@ function Availability() {
               </div>
 
               {/* EMPTY STATE */}
-              {!loadingAvailability && filteredHotels.length === 0 && (
-                <div className="rounded-3xl border border-neutral-200/90 bg-white p-10 sm:p-14 text-center shadow-sm">
-                  <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-[#D7A441]/10 border border-[#D7A441]/20 text-[#B88428]">
-                    <MapPin size={26} />
-                  </div>
+          {!loadingAvailability && filteredHotels.length === 0 && (
+            <div className="rounded-3xl border border-neutral-200/90 bg-white p-10 sm:p-14 text-center shadow-sm">
+              <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-[#D7A441]/10 border border-[#D7A441]/20 text-[#B88428]">
+                <MapPin size={26} />
+              </div>
 
-                  <h3 className="mt-4 text-lg sm:text-xl font-bold text-neutral-900">
-                    No Matching Hotels Found
-                  </h3>
-                  <p className="mt-2 text-xs sm:text-sm text-neutral-500 max-w-sm mx-auto">
-                    We couldn&apos;t find hotels matching your search criteria. Try adjusting your dates, guests, or destination.
-                  </p>
+              <h3 className="mt-4 text-lg sm:text-xl font-bold text-neutral-900">
+                No Matching Hotels Found
+              </h3>
+              <p className="mt-2 text-xs sm:text-sm text-neutral-500 max-w-sm mx-auto">
+                We couldn&apos;t find hotels matching your search criteria. Try adjusting your dates, guests, or destination.
+              </p>
 
-                  <button
-                    type="button"
-                    onClick={clearFilters}
-                    className="mt-6 rounded-xl bg-gradient-to-r from-[#D7A441] to-[#C5922C] px-6 py-2.5 text-xs sm:text-sm font-bold text-neutral-950 shadow-md hover:brightness-110 active:scale-95 transition"
-                  >
-                    Reset Filters
-                  </button>
-                </div>
-              )}
+              <button
+                type="button"
+                onClick={clearFilters}
+                className="mt-6 rounded-xl bg-gradient-to-r from-[#D7A441] to-[#C5922C] px-6 py-2.5 text-xs sm:text-sm font-bold text-neutral-950 shadow-md hover:brightness-110 active:scale-95 transition"
+              >
+                Reset Filters
+              </button>
+            </div>
+          )}
 
         </HotelSearchFilter>
 

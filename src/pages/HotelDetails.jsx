@@ -48,7 +48,7 @@ import {
   getHotelMedia,
   getRoomCategoryMedia,
   getRoomCategories,
-  getAvailability,
+  getAvailabilityV2,
   getRoomPricing,
   calculateRoomPrice,
   getCategoryOccupancyLimits,
@@ -637,32 +637,31 @@ function HotelDetails({ initialHotel = null, hotelIdProp = null, seoDataProp = n
         // AVAILABILITY
         // -------------------------------------------------
 
+        // -------------------------------------------------
+        // AVAILABILITY
+        // -------------------------------------------------
+
         try {
-          const availabilityData =
-            await getAvailability(
-              hotelId,
-              checkIn,
-              checkOut
-            );
+          const availabilityData = await getAvailabilityV2({
+            hotelId,
+            stayType: "full_day",
+            checkInDate: checkIn,
+            checkOutDate: checkOut,
+            startTime: null,
+            durationHours: null,
+          });
 
           if (!cancelled) {
-            setAvailability(
-              availabilityData || []
-            );
+            setAvailability(availabilityData || []);
           }
 
         } catch (err) {
-          console.error(
-            "AVAILABILITY ERROR:",
-            err
-          );
+          console.error("AVAILABILITY ERROR:", err);
 
           if (!cancelled) {
             setAvailability([]);
           }
         }
-
-
         // -------------------------------------------------
         // PRICING
         // -------------------------------------------------
@@ -1167,25 +1166,13 @@ function HotelDetails({ initialHotel = null, hotelIdProp = null, seoDataProp = n
   // ROOM AVAILABILITY
   // =======================================================
 
-  function getAvailableRooms(category) {
-    const result = availability.find(
-      (item) =>
-        item.room_category_id === category.id
-    );
+function getAvailableRooms(category) {
+  const result = availability.find(
+    (item) => item.room_category_id === category.id
+  );
 
-    if (result) {
-      return Number(
-        result.available_rooms ?? 0
-      );
-    }
-
-    if (roomsLoading) {
-      return Number(category.total_rooms || 0);
-    }
-
-    return Number(category.total_rooms || 0);
-  }
-
+  return Number(result?.available_rooms ?? 0);
+}
 
   function getTotalRooms(category) {
     const result = availability.find(
