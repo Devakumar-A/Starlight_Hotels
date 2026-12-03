@@ -178,6 +178,7 @@ export default function DestinationHubPage({ hubKeyProp = null }) {
       <Helmet>
         <title>{hub.seo.title}</title>
         <meta name="description" content={hub.seo.description} />
+        <meta name="robots" content="index, follow, max-image-preview:large" />
         <link rel="canonical" href={hub.seo.canonical} />
 
         <meta property="og:type" content="website" />

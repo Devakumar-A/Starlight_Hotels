@@ -182,12 +182,15 @@ function Availability() {
   const [location, setLocation] = useState(initialLocation);
   const [hotelId, setHotelId] = useState(initialHotel);
 
+  const defaultCheckInRef = useRef(getLocalDateString());
+  const defaultCheckOutRef = useRef(getTomorrowDate());
+
   const [checkIn, setCheckIn] = useState(
-    searchParams.get("checkIn") || getLocalDateString()
+    searchParams.get("checkIn") || defaultCheckInRef.current
   );
 
   const [checkOut, setCheckOut] = useState(
-    searchParams.get("checkOut") || getTomorrowDate()
+    searchParams.get("checkOut") || defaultCheckOutRef.current
   );
 
   const [guests, setGuests] = useState(
@@ -269,8 +272,21 @@ function Availability() {
     setGuests(pGuests);
   }, [searchParams]);
 
-  // Keep browser URL search parameters synchronized with local filter state
+  // Keep browser URL search parameters synchronized once filters or non-default params are used
   useEffect(() => {
+    const hasSearchQuery =
+      typeof window !== "undefined" && window.location.search.length > 0;
+    const isDefaultState =
+      !location &&
+      !hotelId &&
+      guests === "2" &&
+      checkIn === defaultCheckInRef.current &&
+      checkOut === defaultCheckOutRef.current;
+
+    if (!hasSearchQuery && isDefaultState) {
+      return;
+    }
+
     const params = new URLSearchParams();
     if (location) params.set("location", location);
     if (hotelId) params.set("hotel", hotelId);
