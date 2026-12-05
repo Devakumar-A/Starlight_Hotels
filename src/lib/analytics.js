@@ -31,7 +31,10 @@ const EXCLUDED_PRIVATE_ROUTES = [
 
 let isInitialized = false;
 let isScriptInjected = false;
+let isGtagReady = false;
 let currentConsentChoice = null;
+let hasInitialRouteAttempted = false;
+let pendingPageViews = [];
 
 // Ensure window.dataLayer & window.gtag exist immediately with default denied state
 if (typeof window !== "undefined" && HAS_ANY_ID) {
@@ -64,16 +67,21 @@ function gtag() {
  * Injects https://www.googletagmanager.com/gtag/js asynchronously
  */
 function injectGtagScript() {
-  if (isScriptInjected || typeof document === "undefined" || !HAS_ANY_ID) return;
-  isScriptInjected = true;
+  if (typeof document === "undefined" || !HAS_ANY_ID || currentConsentChoice !== "accepted") {
+    return;
+  }
 
-  const primaryId = GA_ID || ADS_ID;
-  const script = document.createElement("script");
-  script.async = true;
-  script.src = `https://www.googletagmanager.com/gtag/js?id=${encodeURIComponent(primaryId)}`;
-  document.head.appendChild(script);
+  if (!isScriptInjected) {
+    isScriptInjected = true;
 
-  gtag("js", new Date());
+    const primaryId = GA_ID || ADS_ID;
+    const script = document.createElement("script");
+    script.async = true;
+    script.src = `https://www.googletagmanager.com/gtag/js?id=${encodeURIComponent(primaryId)}`;
+    document.head.appendChild(script);
+
+    gtag("js", new Date());
+  }
 
   // Update consent to granted
   gtag("consent", "update", {
@@ -86,26 +94,56 @@ function injectGtagScript() {
   if (GA_ID) {
     // Enable GA tracking if previously disabled
     window[`ga-disable-${GA_ID}`] = false;
-    gtag("config", GA_ID, {
-      send_page_view: false,
-      anonymize_ip: true,
-    });
+    if (!isGtagReady) {
+      gtag("config", GA_ID, {
+        send_page_view: false,
+        anonymize_ip: true,
+      });
+    }
   }
 
-  if (ADS_ID) {
+  if (ADS_ID && !isGtagReady) {
     gtag("config", ADS_ID);
+  }
+
+  isGtagReady = true;
+
+  // Flush any page views queued before script injection and config completed
+  if (pendingPageViews.length > 0 && GA_ID) {
+    const queued = pendingPageViews;
+    pendingPageViews = [];
+    queued.forEach(({ path, title }) => {
+      gtag("event", "page_view", {
+        page_path: path,
+        page_title: title,
+      });
+    });
   }
 }
 
 /**
  * Handle consent acceptance
+ * @param {boolean} trackCurrentIfMounted
  */
-function handleConsentAccepted() {
+function handleConsentAccepted(trackCurrentIfMounted = false) {
+  if (currentConsentChoice === "accepted") return;
   currentConsentChoice = "accepted";
   if (!HAS_ANY_ID) return;
 
+  if (trackCurrentIfMounted && hasInitialRouteAttempted && GA_ID && typeof window !== "undefined") {
+    const cleanPath = sanitizePath(window.location.pathname);
+    if (cleanPath) {
+      pendingPageViews.push({
+        path: cleanPath,
+        title: document.title,
+      });
+    }
+  }
+
   if (typeof window !== "undefined") {
-    if ("requestIdleCallback" in window) {
+    if (isScriptInjected) {
+      injectGtagScript();
+    } else if ("requestIdleCallback" in window) {
       window.requestIdleCallback(() => injectGtagScript(), { timeout: 2000 });
     } else {
       setTimeout(() => injectGtagScript(), 100);
@@ -118,6 +156,7 @@ function handleConsentAccepted() {
  */
 function handleConsentDeniedOrReset() {
   currentConsentChoice = "denied";
+  pendingPageViews = [];
   if (!HAS_ANY_ID) return;
 
   gtag("consent", "update", {
@@ -142,7 +181,7 @@ export function initAnalytics() {
   // Subscribe to consent changes
   onConsentChange((choice) => {
     if (choice === "accepted") {
-      handleConsentAccepted();
+      handleConsentAccepted(true);
     } else {
       handleConsentDeniedOrReset();
     }
@@ -151,7 +190,7 @@ export function initAnalytics() {
   // Check if consent was already accepted in prior session
   const initialChoice = getConsent();
   if (initialChoice === "accepted") {
-    handleConsentAccepted();
+    handleConsentAccepted(false);
   }
 }
 
@@ -181,11 +220,20 @@ function sanitizePath(rawPath) {
  * @param {string} title 
  */
 export function trackPageView(path, title) {
+  hasInitialRouteAttempted = true;
   try {
     if (!HAS_ANY_ID || currentConsentChoice !== "accepted" || !GA_ID) return;
 
     const cleanPath = sanitizePath(path);
     if (!cleanPath) return;
+
+    if (!isGtagReady) {
+      pendingPageViews.push({
+        path: cleanPath,
+        title: title || document.title,
+      });
+      return;
+    }
 
     gtag("event", "page_view", {
       page_path: cleanPath,
