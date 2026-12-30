@@ -169,6 +169,15 @@ function createStaticServer() {
         return;
       }
 
+      // Check if flat prerendered <route>.html exists (Netlify Pretty URLs behavior)
+      const normalizedClean = pathname.length > 1 ? pathname.replace(/\/+$/, "") : pathname;
+      const flatHtml = path.join(distDir, `${normalizedClean.replace(/^\//, "")}.html`);
+      if (normalizedClean !== "/" && fs.existsSync(flatHtml) && fs.statSync(flatHtml).isFile()) {
+        res.writeHead(200, { "Content-Type": "text/html; charset=utf-8" });
+        fs.createReadStream(flatHtml).pipe(res);
+        return;
+      }
+
       // Check if directory with index.html exists
       const dirIndex = path.join(filePath, "index.html");
       if (fs.existsSync(dirIndex) && fs.statSync(dirIndex).isFile()) {
@@ -273,6 +282,16 @@ function cleanHeadTags(html, route) {
     }
   );
 
+  // 7. Deduplicate meta name="robots" (keep only one tag)
+  let robotsCount = 0;
+  html = html.replace(
+    /<meta[^>]*name=["']robots["'][^>]*content=["'][^"']*["'][^>]*>\s*/gi,
+    (match) => {
+      robotsCount++;
+      return robotsCount === 1 ? match : "";
+    }
+  );
+
   return html;
 }
 
@@ -333,14 +352,18 @@ async function prerenderPage(browser, baseUrl, route) {
     // Clean up duplicate head tags and unmanaged root fallback meta tags
     html = cleanHeadTags(html, route);
 
-    // 5. Write to dist/<route>/index.html
+    // 5. Write flat dist/<route>.html so Netlify serves clean URLs (no trailing slash) with 200 OK
     let targetFile;
     if (route === "/") {
       targetFile = path.join(distDir, "index.html");
     } else {
-      const routeDir = path.join(distDir, route.replace(/^\//, ""));
-      fs.mkdirSync(routeDir, { recursive: true });
-      targetFile = path.join(routeDir, "index.html");
+      const cleanRel = route.replace(/^\/+|\/+$/g, "");
+      targetFile = path.join(distDir, `${cleanRel}.html`);
+      fs.mkdirSync(path.dirname(targetFile), { recursive: true });
+      const legacyDirIndex = path.join(distDir, cleanRel, "index.html");
+      if (fs.existsSync(legacyDirIndex)) {
+        fs.rmSync(path.join(distDir, cleanRel), { recursive: true, force: true });
+      }
     }
 
     fs.writeFileSync(targetFile, html, "utf8");

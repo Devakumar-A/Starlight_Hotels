@@ -189,23 +189,48 @@ export default function RouteSeo() {
   const { pathname } = useLocation();
 
   useEffect(() => {
-    // Hotel detail routes and destination hub routes are handled independently by their own Helmet tags
+    const cleanPath = (pathname || "/").split("?")[0].split("#")[0];
+    const normalizedPath =
+      cleanPath.length > 1 ? cleanPath.replace(/\/+$/, "").toLowerCase() : "/";
+
+    // Public dynamic hotel and destination hub routes manage their own title/canonical/JSON-LD,
+    // but must never inherit a stale noindex from an earlier 404 or private route.
     if (
-      pathname.startsWith("/hotel/") ||
-      pathname.startsWith("/hotels/") ||
-      pathname.startsWith("/hotels-in-") ||
-      pathname.startsWith("/pondicherry-hotels-") ||
-      pathname.startsWith("/beach-hotels-") ||
-      pathname.startsWith("/villas-in-") ||
-      pathname.startsWith("/budget-hotels-") ||
-      pathname.startsWith("/rooms-in-") ||
-      pathname.startsWith("/where-to-stay-in-") ||
-      pathname.startsWith("/destinations/")
+      normalizedPath.startsWith("/hotel/") ||
+      normalizedPath.startsWith("/hotels/") ||
+      normalizedPath.startsWith("/hotels-in-") ||
+      normalizedPath.startsWith("/pondicherry-hotels-") ||
+      normalizedPath.startsWith("/beach-hotels-") ||
+      normalizedPath.startsWith("/villas-in-") ||
+      normalizedPath.startsWith("/budget-hotels-") ||
+      normalizedPath.startsWith("/rooms-in-") ||
+      normalizedPath.startsWith("/where-to-stay-in-") ||
+      normalizedPath.startsWith("/destinations/")
     ) {
+      if (typeof document !== "undefined") {
+        let robotsEl = document.querySelector('meta[name="robots"]');
+        if (!robotsEl) {
+          robotsEl = document.createElement("meta");
+          robotsEl.setAttribute("name", "robots");
+          document.head.appendChild(robotsEl);
+        }
+        robotsEl.setAttribute("content", "index, follow, max-image-preview:large");
+      }
       return;
     }
 
-    const matchedConfig = ROUTE_SEO_MAP[pathname];
+    if (normalizedPath.startsWith("/hourly")) {
+      setSeo({
+        title: "Hourly Stay Availability | Starlight Hotels",
+        description: "Find available hotels for hourly stays with Starlight Hotels.",
+        noindex: true,
+        canonicalPath: null,
+        jsonLd: null,
+      });
+      return;
+    }
+
+    const matchedConfig = ROUTE_SEO_MAP[normalizedPath];
 
     if (matchedConfig) {
       setSeo({
@@ -215,17 +240,8 @@ export default function RouteSeo() {
         noindex: matchedConfig.noindex || false,
         jsonLd: null,
       });
-    } else {
-      // 404 / Unknown path fallback
-      setSeo({
-        title: "Page Not Found | Starlight Hotels",
-        description:
-          "The requested destination or page could not be located. Explore hotels and resorts across Chennai, Pondicherry, and Kodaikanal.",
-        noindex: true,
-        canonicalPath: null,
-        jsonLd: null,
-      });
     }
+    // Unmatched paths render <NotFound />, which owns 404 title and noindex.
   }, [pathname]);
 
   return null;
